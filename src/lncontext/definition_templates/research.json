@@ -1,0 +1,172 @@
+{
+  "name": "research",
+  "title": "Research: questions, methods, observations and conclusions.",
+  "definition": {
+    "format": 1,
+    "consultation": "none",
+    "stages": [
+      {
+        "id": "stg_3pvfpazkes",
+        "name": "project",
+        "kind": null,
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_3qfmng3k5f",
+        "name": "study",
+        "kind": "division",
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_tvewj5sq90",
+        "name": "idea",
+        "kind": null,
+        "recursive": true,
+        "reliability": "unconfirmed",
+        "retired": null
+      },
+      {
+        "id": "stg_1kws342e76",
+        "name": "idea_reflection",
+        "kind": null,
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_cz1t8k4j34",
+        "name": "question",
+        "kind": "decision",
+        "recursive": true,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_fnasxrm1ks",
+        "name": "method",
+        "kind": null,
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_3nmr31ystw",
+        "name": "observation",
+        "kind": "proof",
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_6s5ja9p17k",
+        "name": "conclusion",
+        "kind": null,
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      }
+    ],
+    "transitions": {
+      "stg_3pvfpazkes": [
+        "stg_3qfmng3k5f",
+        "stg_tvewj5sq90"
+      ],
+      "stg_3qfmng3k5f": [
+        "stg_cz1t8k4j34"
+      ],
+      "stg_tvewj5sq90": [
+        "stg_tvewj5sq90",
+        "stg_1kws342e76"
+      ],
+      "stg_1kws342e76": [],
+      "stg_cz1t8k4j34": [
+        "stg_fnasxrm1ks",
+        "stg_cz1t8k4j34"
+      ],
+      "stg_fnasxrm1ks": [
+        "stg_3nmr31ystw"
+      ],
+      "stg_3nmr31ystw": [
+        "stg_6s5ja9p17k"
+      ],
+      "stg_6s5ja9p17k": []
+    },
+    "roles": [
+      {
+        "id": "role_jdh2m607sd",
+        "name": "researcher",
+        "writes": [
+          "stg_3qfmng3k5f",
+          "stg_cz1t8k4j34",
+          "stg_fnasxrm1ks",
+          "stg_tvewj5sq90",
+          "stg_1kws342e76"
+        ],
+        "confronts": [
+          "stg_3qfmng3k5f",
+          "stg_tvewj5sq90",
+          "stg_1kws342e76",
+          "stg_cz1t8k4j34",
+          "stg_fnasxrm1ks",
+          "stg_3nmr31ystw",
+          "stg_6s5ja9p17k"
+        ],
+        "todo": [
+          "stg_cz1t8k4j34",
+          "stg_6s5ja9p17k"
+        ],
+        "orders_work": true
+      },
+      {
+        "id": "role_66xezhebfk",
+        "name": "observer",
+        "writes": [
+          "stg_3nmr31ystw"
+        ],
+        "confronts": [
+          "stg_3qfmng3k5f",
+          "stg_cz1t8k4j34",
+          "stg_fnasxrm1ks",
+          "stg_3nmr31ystw",
+          "stg_6s5ja9p17k"
+        ],
+        "todo": [
+          "stg_fnasxrm1ks"
+        ],
+        "orders_work": false
+      },
+      {
+        "id": "role_6mkae7f12t",
+        "name": "reviewer",
+        "writes": [
+          "stg_6s5ja9p17k",
+          "stg_1kws342e76"
+        ],
+        "confronts": [
+          "stg_3qfmng3k5f",
+          "stg_cz1t8k4j34",
+          "stg_fnasxrm1ks",
+          "stg_3nmr31ystw",
+          "stg_6s5ja9p17k",
+          "stg_1kws342e76"
+        ],
+        "todo": [
+          "stg_3nmr31ystw"
+        ],
+        "orders_work": false
+      }
+    ],
+    "custom_texts": {}
+  },
+  "guides": {
+    "stg_3qfmng3k5f": "A study divides the research into the questions that belong together. A name is enough.",
+    "stg_cz1t8k4j34": "A question is what was decided to be found out and who decided it, stated so that an answer can be told from no answer. A question that narrows or divides another hangs under it. Read a chain from its {stg_cz1t8k4j34} down: a list by time, or a run of recent numbers, only tells which chain moved.",
+    "stg_fnasxrm1ks": "A method says how the {stg_cz1t8k4j34} is answered: what is measured or read, under which conditions, what is left out, and what outcome would answer it either way. A method is written in enough detail that whoever follows it has nothing to interpret, and takes a part small enough for that: a wider one is divided into methods beside it. When its {stg_cz1t8k4j34} leaves something open, the internet and earlier research are searched where that can be done, and the typical best practice of commercial products in the field is chosen on best effort. When the field itself argues over it, as a policy or a direction, it is put to the person with the choices compared. When designs conflict, between two or with an earlier one, a comparison of which to put first is put to the person. When a design or a new decision would change what the person decided earlier, the change is said and the person is asked to confirm that the earlier decision should change this way, not offered as one of two equal choices; once confirmed, the earlier decision is superseded by the new one. What is so new that there is neither a typical practice nor a debate in the field, with nothing on the internet and no earlier research, is frontier research, talked through with the person to break new ground together. Read a chain from its {stg_cz1t8k4j34} down: a list by time, or a run of recent numbers, only tells which chain moved.",
+    "stg_3nmr31ystw": "An observation is what came out when the {stg_fnasxrm1ks} was followed, with the conditions it was made under and enough to make it again. What departed from the method is stated. Read a chain from its {stg_cz1t8k4j34} down: a list by time, or a run of recent numbers, only tells which chain moved.",
+    "stg_6s5ja9p17k": "A conclusion says what the {stg_3nmr31ystw} above it answers of the {stg_cz1t8k4j34}, and what it does not. A verdict on it says the question is answered; what stays open is written without one. Read a chain from its {stg_cz1t8k4j34} down: a list by time, or a run of recent numbers, only tells which chain moved."
+  }
+}

@@ -1,0 +1,64 @@
+agents — what differs per agent: Claude Code, Codex, Antigravity CLI, Hermes, Windows
+
+Start each agent once before the global layer. The installer writes into files the agents own
+(~/.claude.json, codex on PATH); an agent never started is a [skipped] line, and that agent then
+has no tools.
+
+Connect one installation per user account at a time. Every installation uses the same names in
+the agents' settings, the MCP server ln-context and the hook launcher ln-context-hook, so two
+wired at once can leave the server and the hooks pointing at different installations. To switch
+to another installation, first put the directory of its executables ahead of the former one on
+PATH. The agents find ln-context-hook through PATH, so without that order only the server
+switches and the hooks keep running the former installation. Then run the new installation's
+own global command with --rewire:
+  python -m lninstaller --rewire
+
+Claude Code
+  The global layer registers the server and writes the hooks into ~/.claude/settings.json, so
+  every session on this machine runs them, in any project or worktree. It also writes
+  env.CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH = "32000" there; without it Claude Code cuts the
+  ln-context manual and tool descriptions. When the tools do not appear, /mcp shows the
+  registered servers and their state.
+  The hooks write no node. Without them the map of open work and the recent file accesses no
+  longer arrive at session start, and the server cannot tell sessions apart; the session then
+  says so in a session_unbound notice that names the fix (run the global layer again).
+  To return a hook you edited to what the installer builds: delete the groups under "hooks"
+  whose handler command contains "ln-context-hook --global lncontextservice." and run the
+  global layer again. Leave every other hook untouched.
+
+Codex
+  The global layer writes the server entry into ~/.codex/config.toml and the hooks into
+  ~/.codex/hooks.json (CODEX_HOME, when set to an absolute directory, selects both; run the
+  installer with the same CODEX_HOME as Codex). Approve the hooks with /hooks in Codex before
+  they first run, and again whenever the installer changed them, then open a new session.
+  --codex-executable <path>  names the Codex CLI instead of searching PATH (on Windows name
+                             codex.exe, not a .cmd wrapper).
+
+Antigravity CLI (agy)
+  Start agy once, then run the global installer. It registers ln-context in
+  ~/.gemini/config/mcp_config.json and its named hooks in ~/.gemini/config/hooks.json.
+  Start a new conversation in the project. /mcp and /hooks show the loaded entries.
+
+Hermes
+  ln-context attaches to Hermes as a plugin, not as an MCP server: a Hermes MCP connection is not
+  given the session's working directory, while the plugin's tools find each session's store from
+  that session's own working directory. Register two things in the Hermes configuration: the
+  plugin checkout as a plugin path, and <checkout>/src/lncontext/skills read-only in
+  skills.external_dirs. The plugin reads embed_host (and the optional rerank_host and
+  managed_ollama_directory) from its own entry, plugins.entries.<plugin key> in that Hermes
+  config.yaml; it reads no environment variable. There is no store path setting, because one
+  gateway serves many sessions and a pinned store would fold them all into one.
+
+Where it has been run
+  macOS and Windows, with the full test suite and in real sessions. Linux runs the test suite in
+  CI. A part that depends on the operating system says so when it is not available.
+
+Windows (PowerShell)
+  $env:PYTHONPATH = "src"; & <absolute python.exe> -m lninstaller              in the checkout
+  $env:PYTHONPATH = "<checkout>\src"; & <absolute python.exe> -m lninstaller project
+  The launcher is Scripts\ln-context-hook.cmd. The installer adds that directory to your user
+  PATH when it is missing; start the agent from a new terminal afterwards. It refuses an
+  interpreter or source path that contains %. When the installer rewrites the Codex hook lines,
+  approve them again with /hooks.
+
+Do not register a separate server named after a project: every project's sessions would see it.

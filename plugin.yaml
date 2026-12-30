@@ -1,0 +1,12 @@
+# The declaration of the Hermes plugin. Hermes loads a checkout of this repository as a directory plugin and reads
+# the `register` attribute of the root __init__.py; entry_point below documents where that function lives.
+#
+# The plugin rewrites the context window without a model call, puts the skill's contract into each context epoch,
+# registers the ln-context tools (each session reaches the store of its own project) and, on a Hermes that supports
+# it, reminds the agent at the end of its work to record what it decided. src/lnhermes/__init__.py says why this is a
+# plugin and not an MCP server.
+name: ln_context
+version: "1.0.0"
+description: "ln(context) — deterministic window compaction, the skill contract, and the record tools"
+author: BakedTorus
+entry_point: lnhermes.register

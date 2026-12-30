@@ -1,0 +1,33 @@
+stages — a store's stage definition: export it, preview a change, apply it
+
+The stages of a project are in its store, as numbered revisions (stages, what may follow what,
+roles, guidance texts). A change takes effect on the next call of every session. Run these in the
+project directory:
+
+  python -m lninstaller stages export
+      Writes the definition that stands to .ln_context/stage_definition.json. The file is a
+      working copy: nothing reads it until you apply it.
+  python -m lninstaller stages preview
+      Says what the edited file changes, in names (stages added, renamed, retired, transitions,
+      roles, texts) and how many open nodes each change touches. Writes nothing. Gives a
+      confirmation value when the file can be applied, and the reasons when it cannot.
+  python -m lninstaller stages apply --confirm <value>
+      Writes the file as the next revision, only if the file, the definition and the open nodes
+      are still what was previewed.
+
+Before applying, show the person the preview and get their agreement.
+
+In the file:
+  Keep every id. Changing a name renames a stage and changes no node. A new stage or role is
+  written with id "new:<any word>"; preview fills it. A name once used is not used again.
+  A stage is never deleted; it is retired: "retired" names the decision (decision_no or null)
+  and the stage its work goes to (goes_to).
+  Every chain has one stage under the root and one closing stage that every stage reaches; no
+  transition goes back; "recursive" and a transition to itself go together.
+  "kind" is division, decision or proof, each at most once in a chain.
+  "reliability" is unconfirmed, observed or null.
+  Guidance follows the product unless "custom_texts" holds your own; the preview says when the
+  product text it was based on changed.
+
+A new store begins with a template: python -m lninstaller project --template <name>
+(software_design, project, research).

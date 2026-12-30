@@ -1,0 +1,42 @@
+embedding — the embedding server and reranker search uses, and the search settings file that names them
+
+Search needs ollama with the model embeddinggemma-2:270m-q8_0-text:
+  install ollama (https://ollama.com), start it, then  ollama pull embeddinggemma-2:270m-q8_0-text
+  ollama list            shows whether it is up and the model is there
+
+The addresses stand in search_settings.json in this machine's profile home (the global layer
+prints that path). The global installer writes embed_host there once, as http://localhost:11434,
+when the file names none, and never changes a value that stands. The file is read at every search,
+so an edit stands at the next call without a restart:
+  {
+    "embed_host": "http://localhost:11434",
+    "rerank_host": "http://<host>:<port>",
+    "managed_ollama_directory": "/absolute/path"
+  }
+A value that is not an http(s) URL (or, for the directory, an absolute path) is refused loudly
+with the file and the key; without embed_host the server does not start and names the file.
+A project that needs another embedding server or reranker runs in another environment with its
+own profile home, which has its own search_settings.json.
+  Hermes        the plugin reads the same keys from its entry plugins.entries.<plugin key> in
+                the Hermes config.yaml, not from this file
+
+Optional: retrieve_nodes reranks its candidates with a reranker (vLLM /classify) at rerank_host.
+Without it retrieve_nodes answers in candidate order and says so with the reranker_unavailable
+notice (reason reranker_not_configured).
+
+Optional: let the server start an ollama you installed: set managed_ollama_directory to the
+directory holding the ollama executable and models/. embed_host must then be
+http://127.0.0.1:<port>. The server starts that ollama the first time the address does not
+answer, writes server.log and server.pid there, and never stops it; stop it yourself with that
+pid. It downloads nothing.
+
+After the embedder changes, a store keeps its old index generations under .ln_context/index; the
+global installer names the stores that hold them. Once retrieve_nodes answers there without a
+lexical_fallback or indexing notice, remove them with:
+  python -m lninstaller prune-index   only where the current generation covers every node
+
+The Python the wiring names needs numpy (python -m pip install numpy) and should link SQLite
+3.51.3 or later:  <python> -c "import sqlite3; print(sqlite3.sqlite_version)".
+
+The server says what it requires and why:
+  PYTHONPATH=<checkout>/src <python> -m lncontextservice.surface.mcp_server --help

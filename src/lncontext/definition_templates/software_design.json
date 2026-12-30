@@ -1,0 +1,289 @@
+{
+  "name": "software_design",
+  "title": "Software design: decisions, structure and behaviour, implementation, proof and reflection.",
+  "definition": {
+    "format": 1,
+    "consultation": "none",
+    "stages": [
+      {
+        "id": "stg_3pvfpazkes",
+        "name": "project",
+        "kind": null,
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_mcpkgqg9kr",
+        "name": "generation",
+        "kind": "division",
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_tvewj5sq90",
+        "name": "idea",
+        "kind": null,
+        "recursive": true,
+        "reliability": "unconfirmed",
+        "retired": null
+      },
+      {
+        "id": "stg_1kws342e76",
+        "name": "idea_reflection",
+        "kind": null,
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_j0k7s64zzw",
+        "name": "probe",
+        "kind": null,
+        "recursive": true,
+        "reliability": "observed",
+        "retired": null
+      },
+      {
+        "id": "stg_x1bdss81ss",
+        "name": "probe_reflection",
+        "kind": null,
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_2ww5t2ddtk",
+        "name": "potential_problem",
+        "kind": null,
+        "recursive": true,
+        "reliability": "unconfirmed",
+        "retired": {
+          "decision_no": null,
+          "goes_to": "stg_98yx1axq6b"
+        }
+      },
+      {
+        "id": "stg_m0yyh0vf0n",
+        "name": "potential_problem_reflection",
+        "kind": null,
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_fkc2jcet1d",
+        "name": "concept",
+        "kind": "decision",
+        "recursive": true,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_kbcpaq0f31",
+        "name": "structure",
+        "kind": null,
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_y7wxyg9y8x",
+        "name": "behaviour",
+        "kind": null,
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_faf6thfsjp",
+        "name": "implementation",
+        "kind": null,
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_tn2e7mntac",
+        "name": "integration",
+        "kind": "proof",
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_98yx1axq6b",
+        "name": "reflection",
+        "kind": null,
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_nq4v8w2k6r",
+        "name": "noun",
+        "kind": null,
+        "recursive": true,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_r6k3vn9q2x",
+        "name": "noun_reflection",
+        "kind": null,
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      }
+    ],
+    "transitions": {
+      "stg_3pvfpazkes": [
+        "stg_mcpkgqg9kr",
+        "stg_tvewj5sq90",
+        "stg_j0k7s64zzw",
+        "stg_2ww5t2ddtk",
+        "stg_nq4v8w2k6r"
+      ],
+      "stg_mcpkgqg9kr": [
+        "stg_fkc2jcet1d"
+      ],
+      "stg_tvewj5sq90": [
+        "stg_tvewj5sq90",
+        "stg_1kws342e76"
+      ],
+      "stg_1kws342e76": [],
+      "stg_j0k7s64zzw": [
+        "stg_j0k7s64zzw",
+        "stg_x1bdss81ss"
+      ],
+      "stg_x1bdss81ss": [],
+      "stg_2ww5t2ddtk": [
+        "stg_2ww5t2ddtk",
+        "stg_m0yyh0vf0n"
+      ],
+      "stg_m0yyh0vf0n": [],
+      "stg_fkc2jcet1d": [
+        "stg_kbcpaq0f31",
+        "stg_fkc2jcet1d"
+      ],
+      "stg_kbcpaq0f31": [
+        "stg_y7wxyg9y8x"
+      ],
+      "stg_y7wxyg9y8x": [
+        "stg_faf6thfsjp"
+      ],
+      "stg_faf6thfsjp": [
+        "stg_tn2e7mntac"
+      ],
+      "stg_tn2e7mntac": [
+        "stg_98yx1axq6b"
+      ],
+      "stg_98yx1axq6b": [],
+      "stg_nq4v8w2k6r": [
+        "stg_nq4v8w2k6r",
+        "stg_r6k3vn9q2x"
+      ],
+      "stg_r6k3vn9q2x": []
+    },
+    "roles": [
+      {
+        "id": "role_skmsmb8zgz",
+        "name": "designer",
+        "writes": [
+          "stg_mcpkgqg9kr",
+          "stg_fkc2jcet1d",
+          "stg_kbcpaq0f31",
+          "stg_y7wxyg9y8x",
+          "stg_tvewj5sq90",
+          "stg_1kws342e76",
+          "stg_j0k7s64zzw",
+          "stg_x1bdss81ss",
+          "stg_nq4v8w2k6r",
+          "stg_r6k3vn9q2x"
+        ],
+        "confronts": [
+          "stg_mcpkgqg9kr",
+          "stg_fkc2jcet1d",
+          "stg_kbcpaq0f31",
+          "stg_y7wxyg9y8x",
+          "stg_faf6thfsjp",
+          "stg_tn2e7mntac",
+          "stg_98yx1axq6b",
+          "stg_tvewj5sq90",
+          "stg_1kws342e76",
+          "stg_j0k7s64zzw",
+          "stg_x1bdss81ss",
+          "stg_2ww5t2ddtk",
+          "stg_m0yyh0vf0n",
+          "stg_nq4v8w2k6r",
+          "stg_r6k3vn9q2x"
+        ],
+        "todo": [
+          "stg_fkc2jcet1d",
+          "stg_kbcpaq0f31",
+          "stg_98yx1axq6b"
+        ],
+        "orders_work": true
+      },
+      {
+        "id": "role_rcdcat94yd",
+        "name": "implementer",
+        "writes": [
+          "stg_faf6thfsjp",
+          "stg_tn2e7mntac"
+        ],
+        "confronts": [
+          "stg_mcpkgqg9kr",
+          "stg_fkc2jcet1d",
+          "stg_kbcpaq0f31",
+          "stg_y7wxyg9y8x",
+          "stg_faf6thfsjp",
+          "stg_tn2e7mntac",
+          "stg_98yx1axq6b",
+          "stg_j0k7s64zzw",
+          "stg_x1bdss81ss",
+          "stg_nq4v8w2k6r",
+          "stg_r6k3vn9q2x"
+        ],
+        "todo": [
+          "stg_y7wxyg9y8x",
+          "stg_faf6thfsjp"
+        ],
+        "orders_work": false
+      },
+      {
+        "id": "role_cbemff618z",
+        "name": "reviewer",
+        "writes": [
+          "stg_98yx1axq6b",
+          "stg_1kws342e76",
+          "stg_x1bdss81ss",
+          "stg_m0yyh0vf0n",
+          "stg_r6k3vn9q2x"
+        ],
+        "confronts": [
+          "stg_mcpkgqg9kr",
+          "stg_fkc2jcet1d",
+          "stg_kbcpaq0f31",
+          "stg_y7wxyg9y8x",
+          "stg_faf6thfsjp",
+          "stg_tn2e7mntac",
+          "stg_98yx1axq6b",
+          "stg_j0k7s64zzw",
+          "stg_x1bdss81ss",
+          "stg_1kws342e76",
+          "stg_m0yyh0vf0n",
+          "stg_nq4v8w2k6r",
+          "stg_r6k3vn9q2x"
+        ],
+        "todo": [
+          "stg_tn2e7mntac"
+        ],
+        "orders_work": false
+      }
+    ],
+    "custom_texts": {}
+  },
+  "guides": {}
+}

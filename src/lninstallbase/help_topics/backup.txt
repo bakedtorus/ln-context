@@ -1,0 +1,36 @@
+backup — the text backup in git, restoring a lost store, and merging a split store
+
+The store is a sqlite file and never goes into git. What goes into git is the text the tool
+export_to_backup writes into ln_context_backup/ beside the store (in the checkout the store
+lives in: from a worktree wired with --use-main-store, that is the main checkout; the response
+names the path it wrote). Call it once, right before the git commit that carries the records,
+and commit ln_context_backup/ in that commit.
+  Keep ln_context_backup/ for backups only; export refuses unrelated files in it. Do not delete
+  a folder there just because its name contains previous- or incoming-.
+  When branches conflict over the backup, take one side's directory whole, then call
+  export_to_backup once after the merge and commit that.
+
+Restore — bringing a store back on the machine that lost it (never a way to share one):
+  python -m lninstaller restore <project>/.ln_context/store.sqlite3 <project>/ln_context_backup
+      Pours only into an empty store (a new store with only its root counts as empty). If a
+      store with content stands there, move store.sqlite3 aside under another name first, and
+      do not delete it until the restore has succeeded. To read what a teammate decided, read
+      the JSONL in their ln_context_backup/ instead.
+  A backup written before stages had a definition: put the project's domain.json beside the
+  store file first; when its chain has the product's shape under other names, put the person's
+  answer there as stage_names_answer.json ({"takes_product_chain": true} or false).
+
+Recovery merge — two stores that were split by accident, merged node by node with review:
+  python -m lninstaller recovery add-source <project>/.ln_context <name> <other store.sqlite3 or its ln_context_backup>
+      Registers the other store beside the receiving one (read-only). From there the agent uses
+      the tools plan_recovery_merge, get_recovery_merge, decide_recovery_bundle,
+      rehearse_recovery_merge and apply_recovery_merge in the receiving store.
+
+The files beside the store (in .ln_context/):
+  store.sqlite3          the record itself; never delete or rename it, its -wal or -shm file, or
+                         a lock file while anything has the store open.
+  embed_cache.sqlite3    the vector cache of search; rebuilt when it is missing.
+  index/                 the search index; rebuilt when it is missing, so it is no backup target.
+                         To reclaim it, stop every client of that store first, remove index/,
+                         then start them again.
+  fault.log.*, hooks.log.*  the logs (help logs).

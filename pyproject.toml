@@ -1,0 +1,71 @@
+[project]
+name = "ln-context"
+version = "1.0.0"
+description = "A local, durable record of decisions, design and evidence that coding agents read and write across sessions."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{name = "BakedTorus", email = "baked.torus@gmail.com"}]
+keywords = ["agent-memory", "mcp", "claude-code", "codex", "local-first", "sqlite"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development",
+]
+dependencies = ["numpy"]
+
+[project.optional-dependencies]
+dev = ["mypy", "pytest", "pytest-xdist", "PyYAML", "ruff"]
+
+[project.urls]
+Homepage = "https://github.com/bakedtorus/ln-context"
+Repository = "https://github.com/bakedtorus/ln-context"
+Issues = "https://github.com/bakedtorus/ln-context/issues"
+Changelog = "https://github.com/bakedtorus/ln-context/blob/main/CHANGELOG.md"
+
+[project.scripts]
+lncontext-mcp = "lncontextservice.surface.mcp_server:main"
+lncontext-archive = "lncontext.archive.cli:main"
+lncontext-recovery = "lncontext.recovery.cli:main"
+lncontext-stages = "lncontextservice.stage_definition_cli:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+lninstallbase = ["help_topics/*.txt"]
+lncontext = [
+    "skills/software-design/ln-context-plugin/SKILL.md",
+    "skills/software-design/ln-context-plugin/references/*.md",
+    "definition_templates/*.json",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-rfE --tb=short"
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.mypy]
+namespace_packages = false
+
+[[tool.mypy.overrides]]
+module = "tiktoken.*"
+ignore_missing_imports = true

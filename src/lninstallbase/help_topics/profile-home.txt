@@ -1,0 +1,39 @@
+profile-home — where this environment keeps its settings, and where it runs
+
+The profile home holds the search settings and the global reminder, designer and confrontation
+policies of this environment:
+  ~/.ln-context-profiles/oss/v1/<environment key>/
+The key comes from the kind of environment (OS family, machine architecture, distribution or
+container image, VM or container), so a host and a VM or container on it read different profile
+homes, clones of one image read the same one, and every Python of one environment reads the same
+one. The global layer prints the path it chose and why.
+  LN_CONTEXT_PROFILE_HOME=<directory> names one explicitly; then every process that uses
+  ln-context on this machine (agents' MCP servers, hooks, Hermes) must receive the same
+  variable.
+
+The runtime area holds locks, instance files and logs, apart from the profile home, so copying a
+profile never copies a process's ownership:
+  macOS   ~/Library/Caches/ln-context-oss/runtime
+  Linux   $XDG_RUNTIME_DIR/ln-context-oss
+  Windows %LOCALAPPDATA%\ln-context-oss\runtime
+  LN_CONTEXT_RUNTIME_HOME moves it.
+
+Global policy files beside the profile home's other files (the installer never creates them):
+  reminder_policy.json          per-machine defaults of the record reminder
+                                (preparation, tool_calls_min, conversation_turns)
+  designer_asking_policy.json   how a designer asks the person: ask_when is together_at_end
+                                (default) or each_as_met; approval_when is explicit_only (default)
+                                or unless_denied
+  confrontation_policy.json     the similar-node cell of a draft's confrontation: similarity_floor
+                                (cosine, default 0.7, -1 to 1) and similarity_cap (default 10,
+                                1 to 50); the parent and sibling cells are not counted
+The keys of reminder_policy.json: preparation is off (default), lookup (read nodes or commit in
+the session before writing) or record (commit in the session before writing); tool_calls_min
+defaults to 5 (1 to 1000) and counts calls outside ln-context; conversation_turns defaults to 5:
+after that many answers in a row without tool use, the agent is reminded to record the decisions
+and conclusions of the conversation that are not recorded yet, without asking the user; 0
+disables this conversation reminder.
+A file beside the project's store overrides it key by key; Hermes reads only the code default and
+the project file. The files are read on every
+call, so a change needs no restart, and no tool changes them. role_policy.json beside the store sets
+{"boundary": "warn"} (default) or {"boundary": "refuse"}. A malformed file is refused loudly.

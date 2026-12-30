@@ -1,0 +1,5 @@
+# What the source distribution carries beside src/. The wheel build (setup.py) copies README.md into the package.
+include README.md README.ko.md CHANGELOG.md CONTRIBUTING.md LICENSE NOTICE
+include plugin.yaml __init__.py
+recursive-include tests *.py *.json *.jsonl *.txt *.md
+global-exclude .DS_Store

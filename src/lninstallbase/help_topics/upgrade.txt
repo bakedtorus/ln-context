@@ -1,0 +1,33 @@
+upgrade — after new code arrives, or when the checkout or the Python moves
+
+After updating the code on a machine:
+
+  1. Take a backup with the running version first (export_to_backup), and keep it until the
+     upgraded installation has exported again.
+  2. Update the code.
+  3. Run the global layer on each machine, then the project command in each project:
+       python -m lninstaller
+       python -m lninstaller project
+     Read the errors section at the end of the output and do what each action line says.
+  4. Restart what runs the old code: quit the agents and start them from a new terminal, and
+     restart the Hermes process that loaded the plugin.
+  5. In Codex, approve changed hooks with /hooks, then open a new session.
+  6. Check that a new session lists the tools, and that export_to_backup answers.
+
+When the checkout directory or the Python interpreter changes:
+  PYTHONPATH=<new checkout>/src <absolute python> -m lninstaller --rewire
+      Rewrites the recognised MCP registrations to this interpreter and source, after a backup,
+      and keeps other environment values and server options. Without
+      --rewire a changed path is reported as [different] and left alone. A wrapper command,
+      custom arguments or a compound source path are refused. --rewire may be combined with
+      --codex-executable and honours CODEX_HOME.
+
+What needs a restart:
+  global layer (server registration)    quit the agent completely and open it again
+  the ln-context-hook launcher          quit, open a new terminal, start the agent there
+                                        (a terminal keeps the PATH it was opened with; an agent
+                                        started from a menu needs one sign-out and sign-in)
+  the store from the project command    no restart; the next tool call opens it
+
+Re-running either layer is always safe. A value you edited by hand is never overwritten; it is
+reported as [different].

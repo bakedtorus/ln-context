@@ -1,0 +1,35 @@
+logs — where each part writes what went wrong, and how to see more
+
+The installer
+  Every run writes its whole output to <runtime area>/logs/installer/<UTC time>-<layer>.log; the
+  first and the last line of the output name that file. The last section of the output holds
+  every [failed], [different] and WARNING line, each with a cause: line and an action: line. If
+  a person ran the installer, read that log file yourself instead of asking for the output.
+
+A tool call that failed inside the server
+  The refusal itself carries the code, the values and manual_text, the handling paragraph for
+  that case. An unexpected fault (not a refusal) is appended to .ln_context/fault.log.<slot>
+  beside the store, one JSON line each; the response's traceback_file names the slot.
+
+The server's own log
+  The MCP server logs to stderr (stdout carries only the protocol). Claude Code keeps it under
+    ls -t ~/Library/Caches/claude-cli-nodejs/*/mcp-logs-ln-context/        (macOS)
+  as "Server stderr: ..." lines in a JSONL file per project.
+  More detail: add "--log-level", "DEBUG" to the args of the ln-context entry
+  (~/.claude.json mcpServers -> ln-context -> args, or ~/.codex/config.toml
+  [mcp_servers.ln-context] args). Without it the level is INFO; a value that is not a level
+  is refused.
+  To watch it start by hand, in the failing project:
+    PYTHONPATH=<checkout>/src <python> -m lncontextservice.surface.mcp_server --log-level DEBUG
+  It then waits for the protocol; end it with Ctrl-C.
+  The global layer also starts the server once with --self-check; a server that cannot start is
+  a [failed] "ln-context server start check" line with its cause.
+
+The hooks
+  .ln_context/hooks.log.<slot> beside the store: what the hooks received and anything they
+  swallowed.
+
+Retention
+  fault.log and hooks.log are rings of 14 slots of 4 MiB. .ln_context/log_retention.json changes
+  that per log, e.g. {"fault_log": {"slot_count": 30}, "hook_journal": {"block_byte_cap": 1048576}};
+  keys: hook_journal, fault_log. A malformed file is refused.

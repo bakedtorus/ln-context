@@ -1,0 +1,74 @@
+project — once per project: the store site, the onboarding block, and where a record belongs
+
+Run it in the directory of the project whose record you keep:
+
+  python -m lninstaller project
+
+From an unpacked checkout, put PYTHONPATH=<checkout>/src in front of every command here.
+
+What it writes:
+  .ln_context/            the store site, with its own .gitignore. Commit nothing else of it;
+                          the database stays out of git. Do not add anything to the project's
+                          own .gitignore. .ln_context/local-store.json must stay ignored: the
+                          command exits 1 if your rules would track it.
+  CLAUDE.md, AGENTS.md    an onboarding block appended at the end (the files are created when
+                          absent; there is no argument that turns this off). No existing
+                          character changes.
+  project_registry.json   the project's name and store directory, in this machine's runtime area;
+                          projects on this machine find each other's stores by it.
+  No hook: the hooks stand in your user settings (help agents).
+
+Away from the main checkout of a repository (a worktree, a subdirectory, a submodule's
+subdirectory) it takes one more word, because that place already reads the main checkout's
+record and where its own record belongs is your decision:
+
+  python -m lninstaller project --use-main-store
+      Almost always this one. This directory reads and writes the main checkout's store;
+      nothing is created here. The main checkout must have run the project command first,
+      or this exits 1. To keep two pieces of work apart, open a new generation inside the
+      one store instead of splitting the store.
+
+  python -m lninstaller project --make-own-store
+      A separate, empty store here. It cannot see or cite the main checkout's nodes, and
+      merging them later is the reviewed recovery merge (help backup).
+
+  python -m lninstaller project --use-store <path>
+      The record of this directory lives in the store of <path> (a project directory or its
+      .ln_context). The command writes .ln_context here as a redirect file, the way a git
+      worktree's .git file points at its repository. It holds one line, store: <path>; the path
+      may be absolute or relative to the directory the file stands in (the command writes it
+      relative). The store named must already stand. This is the recommended way to run
+      separate repositories or directories on one record, and it works the same in a worktree
+      and anywhere else. Writing that line by hand works the same way. Symbolic links keep
+      working, but the redirect file is the recommended form: it reads the same on every
+      system. The redirect is followed once: one that cannot be followed makes discovery answer
+      "no store" with the file and the reason, and opens nothing in its place - not the main
+      checkout either.
+
+  Given none of them, it creates nothing and exits 2.
+  The main checkout itself, a directory outside git, and one with a store of its own take no
+  such word. --use-main-store where a real store of its own stands exits 1 and deletes nothing:
+  move that .ln_context/ aside (or merge it) first.
+
+Do not copy .ln_context/ by hand into a worktree or a clone. From then on there are two stores,
+and once both write, the same number holds different content. If you copied it and wrote
+nothing yet, delete the copy and run the command with --use-main-store.
+
+Where the store is found: the .ln_context of the directory the session stands in, otherwise the
+one beside git's main checkout, nowhere else. No configuration key pins the store path. A
+directory you never initialised answers "no store" with this command inside the refusal; run
+it, and the next tool call in the same session opens the store.
+
+The stages a new store begins with:
+  python -m lninstaller project --template <name>
+      software_design (the default), project, or research. A store that has its definition
+      already refuses this argument (help stages).
+
+An older store that wrote its stages as names is moved to identities once, by this command or
+by the global layer. When its chain has the product's shape under names the product never
+used, the person answers once, and the answer cannot be changed afterwards:
+  python -m lninstaller project --stage-names product     they are the product's stages
+  python -m lninstaller project --stage-names own         they are this store's own
+
+After the command: a new session lists the ln-context tools, and get_unresolved_leaves answers
+ok with an empty list on a new store.

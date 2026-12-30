@@ -1,0 +1,189 @@
+{
+  "name": "project",
+  "title": "Running a project: goals, plans, execution, checking and looking back.",
+  "definition": {
+    "format": 1,
+    "consultation": "none",
+    "stages": [
+      {
+        "id": "stg_3pvfpazkes",
+        "name": "project",
+        "kind": null,
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_zc3xvt6vsc",
+        "name": "period",
+        "kind": "division",
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_tvewj5sq90",
+        "name": "idea",
+        "kind": null,
+        "recursive": true,
+        "reliability": "unconfirmed",
+        "retired": null
+      },
+      {
+        "id": "stg_1kws342e76",
+        "name": "idea_reflection",
+        "kind": null,
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_jmsdhbv4ks",
+        "name": "goal",
+        "kind": "decision",
+        "recursive": true,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_erz1w15q5n",
+        "name": "plan",
+        "kind": null,
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_xttbej4cc8",
+        "name": "execution",
+        "kind": null,
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_fjyvjxkfb0",
+        "name": "check",
+        "kind": "proof",
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      },
+      {
+        "id": "stg_vxqhg6jzwm",
+        "name": "retrospective",
+        "kind": null,
+        "recursive": false,
+        "reliability": null,
+        "retired": null
+      }
+    ],
+    "transitions": {
+      "stg_3pvfpazkes": [
+        "stg_zc3xvt6vsc",
+        "stg_tvewj5sq90"
+      ],
+      "stg_zc3xvt6vsc": [
+        "stg_jmsdhbv4ks"
+      ],
+      "stg_tvewj5sq90": [
+        "stg_tvewj5sq90",
+        "stg_1kws342e76"
+      ],
+      "stg_1kws342e76": [],
+      "stg_jmsdhbv4ks": [
+        "stg_erz1w15q5n",
+        "stg_jmsdhbv4ks"
+      ],
+      "stg_erz1w15q5n": [
+        "stg_xttbej4cc8"
+      ],
+      "stg_xttbej4cc8": [
+        "stg_fjyvjxkfb0"
+      ],
+      "stg_fjyvjxkfb0": [
+        "stg_vxqhg6jzwm"
+      ],
+      "stg_vxqhg6jzwm": []
+    },
+    "roles": [
+      {
+        "id": "role_f2pg6cpmmn",
+        "name": "planner",
+        "writes": [
+          "stg_zc3xvt6vsc",
+          "stg_jmsdhbv4ks",
+          "stg_erz1w15q5n",
+          "stg_tvewj5sq90",
+          "stg_1kws342e76"
+        ],
+        "confronts": [
+          "stg_zc3xvt6vsc",
+          "stg_tvewj5sq90",
+          "stg_1kws342e76",
+          "stg_jmsdhbv4ks",
+          "stg_erz1w15q5n",
+          "stg_xttbej4cc8",
+          "stg_fjyvjxkfb0",
+          "stg_vxqhg6jzwm"
+        ],
+        "todo": [
+          "stg_jmsdhbv4ks",
+          "stg_vxqhg6jzwm"
+        ],
+        "orders_work": true
+      },
+      {
+        "id": "role_2gqy6n9emd",
+        "name": "doer",
+        "writes": [
+          "stg_xttbej4cc8",
+          "stg_fjyvjxkfb0"
+        ],
+        "confronts": [
+          "stg_zc3xvt6vsc",
+          "stg_jmsdhbv4ks",
+          "stg_erz1w15q5n",
+          "stg_xttbej4cc8",
+          "stg_fjyvjxkfb0",
+          "stg_vxqhg6jzwm"
+        ],
+        "todo": [
+          "stg_erz1w15q5n",
+          "stg_xttbej4cc8"
+        ],
+        "orders_work": false
+      },
+      {
+        "id": "role_ak3hf6zwet",
+        "name": "reviewer",
+        "writes": [
+          "stg_vxqhg6jzwm",
+          "stg_1kws342e76"
+        ],
+        "confronts": [
+          "stg_zc3xvt6vsc",
+          "stg_jmsdhbv4ks",
+          "stg_erz1w15q5n",
+          "stg_xttbej4cc8",
+          "stg_fjyvjxkfb0",
+          "stg_vxqhg6jzwm",
+          "stg_1kws342e76"
+        ],
+        "todo": [
+          "stg_fjyvjxkfb0"
+        ],
+        "orders_work": false
+      }
+    ],
+    "custom_texts": {}
+  },
+  "guides": {
+    "stg_zc3xvt6vsc": "A period divides the project in time or in phases, so that what belongs to one is told from the next. A name is enough.",
+    "stg_jmsdhbv4ks": "A goal is what was agreed to be reached and who agreed to it, stated so that a plan can be judged by it. A goal that divides or changes another hangs under it. Read a chain from its {stg_jmsdhbv4ks} down: a list by time, or a run of recent numbers, only tells which chain moved.",
+    "stg_erz1w15q5n": "A plan says how a {stg_jmsdhbv4ks} is reached: the steps, who takes them, what they need, what is left out, and what will show that the plan is carried out. A plan is written in enough detail that whoever carries it out has nothing to interpret, and takes a part small enough for that: a wider one is divided into plans beside it. When its {stg_jmsdhbv4ks} leaves something open, the internet and earlier research are searched where that can be done, and the typical best practice of commercial products in the field is chosen on best effort. When the field itself argues over it, as a policy or a direction, it is put to the person with the choices compared. When designs conflict, between two or with an earlier one, a comparison of which to put first is put to the person. When a design or a new decision would change what the person decided earlier, the change is said and the person is asked to confirm that the earlier decision should change this way, not offered as one of two equal choices; once confirmed, the earlier decision is superseded by the new one. What is so new that there is neither a typical practice nor a debate in the field, with nothing on the internet and no earlier research, is frontier research, talked through with the person to break new ground together. Read a chain from its {stg_jmsdhbv4ks} down: a list by time, or a run of recent numbers, only tells which chain moved.",
+    "stg_xttbej4cc8": "An execution is what was actually done for the {stg_erz1w15q5n} above it, and where it departed from the plan and why. Read a chain from its {stg_jmsdhbv4ks} down: a list by time, or a run of recent numbers, only tells which chain moved.",
+    "stg_fjyvjxkfb0": "A check shows whether the {stg_xttbej4cc8} above it came to what the plan said: what was looked at, how, and what came out, so that another can look again. A problem found is stated as one. Read a chain from its {stg_jmsdhbv4ks} down: a list by time, or a run of recent numbers, only tells which chain moved.",
+    "stg_vxqhg6jzwm": "A retrospective compares what was done with the {stg_jmsdhbv4ks} it began from, and says what was learned. A verdict on it says all of it was carried out; anything missing is written without one. Read a chain from its {stg_jmsdhbv4ks} down: a list by time, or a run of recent numbers, only tells which chain moved."
+  }
+}

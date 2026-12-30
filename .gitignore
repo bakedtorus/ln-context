@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.env
+
+# Test and check output
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+# What a failing test run leaves (tests/pytest_run_evidence.py)
+test_runs/
+
+# Editors and systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Machine-local agent settings
+.claude/settings.local.json
+
+# The project's own store: the database never goes into git, its text backup (ln_context_backup/) does
+.ln_context/
+/.ln_context_backup.publish.lock
+/.ln_context_backup.retrieve.lock
