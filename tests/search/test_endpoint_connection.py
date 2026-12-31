@@ -14,12 +14,15 @@ from typing import Callable, List
 
 import pytest
 
+from lncontext.body.confrontation import EmbedderFailure
 from lncontext.body.corpus_assembly import EMBED_CONTEXT_WINDOW_TOKENS, MEASURED_DIMENSION, HostFollowingEmbedTransport
+from lncontext.body.corpus_reading import EMBEDDER_DOWN
 from lncontext.search.endpoint_connection import EndpointConnection, as_connection, auth_headers
 from lncontext.search.managed_embedding_runtime import (
     PID_FILE_NAME,
     ManagedEmbeddingRuntime,
     OllamaLauncher,
+    read_runtime_status,
     recovering_embed_transport,
 )
 from lncontext.search.region_embedder import (
@@ -129,14 +132,40 @@ def test_the_other_answers_keep_their_errors() -> None:
     assert not isinstance(fault.value, RerankerAuthError)
 
 
-def test_a_redirect_does_not_carry_the_key_to_another_address() -> None:
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+def test_a_redirect_is_the_servers_failure_and_the_other_address_gets_no_request(status: int) -> None:
     with search_server() as other, search_server(BEARER) as first:
+        first.redirect_to, first.redirect_status = other.url, status
+        connection = EndpointConnection(first.url, KEY)
+        embedder = RegionEmbedder("m", 1, ollama_embed_transport(connection, EMBED_CONTEXT_WINDOW_TOKENS, timeout=10))
+        with pytest.raises(urllib.error.HTTPError) as embed:
+            embedder.embed(["a"])
+        embed.value.close()
+        assert embed.value.code == status
+        assert EmbedderFailure.of(embed.value).label == EMBEDDER_DOWN  # an OSError, which retrieve answers by words
+        with pytest.raises(RerankerFault, match=f"HTTP {status}") as rerank:
+            _rerank(connection)
+        assert not isinstance(rerank.value, (RerankerAuthError, RerankerUnreachable))
+        assert [path for path, _ in first.seen] == ["/api/embed", "/classify"]
+        assert other.seen == []
+
+
+def test_a_redirected_status_read_is_a_live_server_without_the_model() -> None:
+    with search_server() as other, search_server() as first:
         first.redirect_to = other.url
-        with pytest.raises(EmbeddingError):  # the redirected request is a GET, whose answer holds no vectors
-            RegionEmbedder("m", 1, ollama_embed_transport(EndpointConnection(first.url, KEY),
-                                                          EMBED_CONTEXT_WINDOW_TOKENS, timeout=10)).embed(["a"])
-        assert first.seen[0][1]["Authorization"] == f"Bearer {KEY}"
-        assert len(other.seen) == 1 and KEY not in str(other.seen[0][1])
+        status = read_runtime_status(first.url, "m")
+        assert (status.server_available_flag, status.model_available_flag) == (True, False)
+        assert "HTTP 302" in status.detail_text
+        assert [path for path, _ in first.seen] == ["/api/tags"] and other.seen == []
+
+
+def test_a_status_read_redirected_to_a_malformed_address_is_a_live_server_too() -> None:
+    with search_server() as server:
+        server.redirect_to = "http://[bad"
+        status = read_runtime_status(server.url, "m")
+        assert (status.server_available_flag, status.model_available_flag) == (True, False)
+        assert "HTTP 302" in status.detail_text
+        assert [path for path, _ in server.seen] == ["/api/tags"]
 
 
 def test_an_untrusted_certificate_is_unreachable_and_names_the_bundle_setting() -> None:

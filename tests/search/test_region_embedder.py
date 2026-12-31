@@ -2,19 +2,19 @@
 
 모델 I/O는 주입 transport라 ollama 없이 공개 행동(embed/dimension)만 시험한다
 (fake transport 주입). rule13: 개수·차원·zero-norm 이상은 조용한 폴백이 아니라
-``EmbeddingError``로 loud. ollama transport는 urlopen mock으로 파싱 loud와
+``EmbeddingError``로 loud. ollama transport는 요청을 여는 함수의 mock으로 파싱 loud와
 **실패의 번역 두 갈래**(못 닿음 · 모델 부재)를 확인한다 — 실 네트워크 없이.
 """
 
 import email.message
 import io
 import urllib.error
-import urllib.request
 from typing import Any, List
 
 import pytest
 
 from lncontext.body.corpus_assembly import EMBED_CONTEXT_WINDOW_TOKENS
+from lncontext.search import endpoint_connection
 from lncontext.search.region_embedder import (
     EmbeddingError,
     RegionEmbedder,
@@ -23,6 +23,8 @@ from lncontext.search.region_embedder import (
 )
 
 HOST = "http://그기계:11434"
+# 전송이 요청을 여는 함수의 이름 — endpoint_connection 이 lnportableio 에서 들여온다.
+OPEN = "open_url_bypassing_proxy_if_loopback"
 
 
 def _fixed_transport(vectors: List[List[float]]):
@@ -82,7 +84,7 @@ def test_nonzero_with_some_zeros_is_ok() -> None:
     assert RegionEmbedder("some-model", 3, tp).embed(["a"]) == [[0.0, 0.1, 0.0]]
 
 
-# --- ollama transport: urlopen mock으로 파싱 loud 경로만 (IO seam) ---
+# --- ollama transport: 요청을 여는 함수의 mock으로 파싱 loud 경로만 (IO seam) ---
 
 
 class _FakeResp:
@@ -101,7 +103,7 @@ class _FakeResp:
 
 def test_ollama_transport_parses_embeddings(monkeypatch) -> None:
     monkeypatch.setattr(
-        urllib.request, "urlopen",
+        endpoint_connection, OPEN,
         lambda *a, **k: _FakeResp(b'{"embeddings": [[1.0, 2.0]]}'),
     )
     tp = ollama_embed_transport(HOST, EMBED_CONTEXT_WINDOW_TOKENS)
@@ -110,7 +112,7 @@ def test_ollama_transport_parses_embeddings(monkeypatch) -> None:
 
 def test_ollama_transport_missing_embeddings_is_loud(monkeypatch) -> None:
     monkeypatch.setattr(
-        urllib.request, "urlopen",
+        endpoint_connection, OPEN,
         lambda *a, **k: _FakeResp(b'{"oops": true}'),
     )
     with pytest.raises(EmbeddingError):
@@ -131,10 +133,10 @@ def test_the_transport_has_no_default_host() -> None:
 
 
 def _raising(failure: BaseException):
-    def urlopen(*args: Any, **kwargs: Any) -> Any:
+    def refused(*args: Any, **kwargs: Any) -> Any:
         raise failure
 
-    return urlopen
+    return refused
 
 
 def _http_error(code: int, body: bytes) -> urllib.error.HTTPError:
@@ -152,8 +154,7 @@ def test_an_unreachable_server_is_translated_with_the_actual_host(
 ) -> None:
     """연결 거부는 raw URLError가 아니라 **어디를 두드렸나**를 실은 문장이다."""
     monkeypatch.setattr(
-        urllib.request,
-        "urlopen",
+        endpoint_connection, OPEN,
         _raising(urllib.error.URLError(ConnectionRefusedError(61, "거부"))),
     )
     with pytest.raises(EmbeddingError) as raised:
@@ -169,7 +170,7 @@ def test_a_read_timeout_is_the_same_unreachable_translation(
 ) -> None:
     """읽는 중의 시간 초과는 URLError를 안 거쳐 온다 — 같은 병·같은 문면."""
     monkeypatch.setattr(
-        urllib.request, "urlopen", _raising(TimeoutError("timed out"))
+        endpoint_connection, OPEN, _raising(TimeoutError("timed out"))
     )
     with pytest.raises(EmbeddingError) as raised:
         ollama_embed_transport(HOST, EMBED_CONTEXT_WINDOW_TOKENS)("some-embedding:278m", ["a"])
@@ -181,8 +182,7 @@ def test_an_absent_model_is_translated_with_the_pull_command(
 ) -> None:
     """404는 «서버는 살아 있고 모델만 없다» — 처방은 채우는 명령이다."""
     monkeypatch.setattr(
-        urllib.request,
-        "urlopen",
+        endpoint_connection, OPEN,
         _raising(_http_error(404, b'{"error":"model not found"}')),
     )
     with pytest.raises(EmbeddingError) as raised:
@@ -203,7 +203,7 @@ def test_other_http_failures_are_not_dressed_as_a_prescription(
 ) -> None:
     """모르는 병에 아는 척하는 처방을 붙이지 않는다 — 그대로 올라간다."""
     monkeypatch.setattr(
-        urllib.request, "urlopen", _raising(_http_error(500, b"boom"))
+        endpoint_connection, OPEN, _raising(_http_error(500, b"boom"))
     )
     with pytest.raises(urllib.error.HTTPError):
         ollama_embed_transport(HOST, EMBED_CONTEXT_WINDOW_TOKENS)("some-embedding:278m", ["a"])

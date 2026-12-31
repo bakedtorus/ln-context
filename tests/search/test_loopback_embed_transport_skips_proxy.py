@@ -9,8 +9,8 @@
   받는다. 이것이 서야 위의 0이 «이 무대가 새는 길을 잡는다»를 말한다;
 * 대조 2 — loopback이 아닌 http 접속처는 지금처럼 프록시를 지난다(프록시가 그 접속처의 절대 URL로 요청을 받는다);
 
-전송이 고른 길은 그 잎의 공개 open 함수가 고르고 로그로 남긴다 — 나머지 네 자리의 같은 무대는
-``test_loopback_requests_of_every_caller_skip_proxy.py`` 에 있다.
+전송이 고른 길은 그 잎의 공개 open 함수가 고르고 로그로 남긴다. 두 길 모두 리디렉션을 따라가지 않는다는 시험은
+``tests/lnportableio/test_loopback_tls_context.py`` 에 있다.
 """
 
 from __future__ import annotations
@@ -85,7 +85,7 @@ def stage(monkeypatch: pytest.MonkeyPatch) -> Iterator[Tuple[_CountingServer, _C
     for name in _PROXY_VARIABLES:
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("http_proxy", f"http://127.0.0.1:{proxy.server_address[1]}")
-    # urlopen은 처음 부를 때 기본 opener를 지어 두고, 그 ProxyHandler는 그때의 환경을 읽는다 — 무대마다 새로 짓게 한다.
+    # 대조가 부르는 urlopen은 처음 부를 때 기본 opener를 지어 두고, 그 ProxyHandler는 그때의 환경을 읽는다 — 무대마다 새로 짓게 한다.
     urllib.request.install_opener(None)
     try:
         yield proxy, ollama

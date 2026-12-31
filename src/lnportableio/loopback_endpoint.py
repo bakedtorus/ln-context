@@ -5,7 +5,8 @@ A loopback endpoint means «this machine». The places that decide on that meani
 
 :func:`open_url_bypassing_proxy_if_loopback` opens a request to a loopback endpoint through an opener with an empty
   ``ProxyHandler``, so the environment's ``http_proxy`` never carries it off the machine; any other endpoint is opened
-  by ``urllib.request.urlopen`` as before and follows the environment's proxy settings. Both take the TLS context
+  through an opener that follows the environment's proxy settings. Neither follows a redirect: an HTTP 3xx answer is an
+  ``HTTPError``, so nothing is sent to an address the settings do not name. Both take the TLS context
   :func:`build_tls_context` makes of a CA bundle; without one Python's default context checks against the system's CAs.
   No path here turns the certificate or the host name check off. The
   embedding transport, the reranker's request and the managed embedding runtime's status read all open through it, and no
@@ -27,6 +28,9 @@ logger = logging.getLogger(__name__)
 
 # The loopback host names, compared with an endpoint's host as urlsplit lowers it.
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
+
+# What :func:`url_without_userinfo` says in the place of a URL it cannot take the userinfo out of.
+UNPARSABLE_URL = "<unparsable url>"
 
 
 def is_loopback_host(host: str | None) -> bool:
@@ -63,13 +67,28 @@ def build_tls_context(ca_bundle: Optional[str]) -> Optional[ssl.SSLContext]:
                          "(-----BEGIN CERTIFICATE-----)") from refused
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Follows no redirect: ``build_opener`` puts it in the place of the default handler, and the 3xx answer it leaves
+    alone is raised as an ``HTTPError`` like any other refused status. It answers before the default handler parses the
+    ``Location``, whose ``ValueError`` on a malformed address would read as a server that is not there."""
+
+    def http_error_302(self, req: urllib.request.Request, fp: Any, code: int, msg: str, headers: Any) -> None:
+        given = headers.get("Location", "") or headers.get("URI", "")
+        logger.warning("%s answered HTTP %d with a redirect to %s, which is not followed: set the address of the server "
+                       "itself", url_without_userinfo(req.full_url), code, url_without_userinfo(given))
+        return None
+
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
+
+
 def open_url_bypassing_proxy_if_loopback(target: Union[str, urllib.request.Request], timeout: float, *,
                                          ssl_context: Optional[ssl.SSLContext] = None) -> Any:
     """Open *target* (a URL or a :class:`urllib.request.Request`) and return the response, as ``urlopen`` does.
 
-    A loopback endpoint is opened by ``build_opener(ProxyHandler({})).open``; any other by ``urllib.request.urlopen``,
-    read when called, so its proxy settings and behaviour are the ones the environment gives. An https endpoint is
-    checked with *ssl_context* on either path, with Python's default context when it is ``None``.
+    A loopback endpoint is opened with an empty ``ProxyHandler``; any other with the default one, which reads the
+    environment's proxy settings at each call. An https endpoint is checked with *ssl_context* on either path, with
+    Python's default context when it is ``None``. A redirect (HTTP 301, 302, 303, 307, 308) is not followed on either
+    path and raises ``HTTPError`` with its status.
     Both are ``OpenerDirector.open`` underneath, so a failure raises the same exception types ``urlopen`` raises
     (``HTTPError``, ``URLError``, ``http.client.HTTPException``, ``OSError``, ``TimeoutError``, ``ValueError``) and
     each caller keeps its own classification of them. The chosen path is one debug line.
@@ -77,21 +96,30 @@ def open_url_bypassing_proxy_if_loopback(target: Union[str, urllib.request.Reque
     url = target.full_url if isinstance(target, urllib.request.Request) else target
     if is_loopback_endpoint(url):
         logger.debug("request to %s: loopback endpoint, opened without a proxy", url_without_userinfo(url))
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}),
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirectHandler(),
                                              urllib.request.HTTPSHandler(context=ssl_context))
         return opener.open(target, timeout=timeout)
     logger.debug("request to %s: not loopback, the environment's proxy settings apply", url_without_userinfo(url))
-    if ssl_context is None:
-        return urllib.request.urlopen(target, timeout=timeout)
-    return urllib.request.urlopen(target, timeout=timeout, context=ssl_context)
+    opener = urllib.request.build_opener(_NoRedirectHandler(), urllib.request.HTTPSHandler(context=ssl_context))
+    return opener.open(target, timeout=timeout)
 
 
 def url_without_userinfo(url: str) -> str:
-    """*url* as a log line or an error names it: scheme, host, port and path — never userinfo or a query."""
+    """*url* as a log line or an error names it: scheme, host, port and path — never userinfo or a query.
+
+    A URL whose userinfo may have been read as another part is :data:`UNPARSABLE_URL`, with nothing of it repeated: one
+    with a line break, an ``@`` in the path (``http:/user:word@h/p``), a scheme but no host, or a port that is no port
+    number (``http://user:wo/rd@h/p``). A relative path keeps its path.
+    """
+    if not url.strip() or "\r" in url or "\n" in url:
+        return UNPARSABLE_URL
     try:
         parts = urlsplit(url.strip())
+        parts.port  # noqa: B018 — reading it is what raises ValueError on a port that is not a number
     except ValueError:
-        return "<unparsable url>"
+        return UNPARSABLE_URL
+    if (parts.scheme and not parts.netloc) or "@" in parts.path:
+        return UNPARSABLE_URL
     return f"{parts.scheme}://{parts.netloc.rpartition('@')[2]}{parts.path}"
 
 

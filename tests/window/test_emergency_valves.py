@@ -106,7 +106,7 @@ def test_설정값이_밸브까지_그대로_흐른다() -> None:
 
 
 def test_하드컷은_최신부터_목표까지_담고_나머지를_버린다() -> None:
-    # 턴 하나는 어느 계수기(tiktoken·char/4)로도 목표 1000 안이고, 여섯은 넘는다.
+    # 턴 하나는 char/4 추정으로 목표 1000 안이고, 여섯은 넘는다.
     turns = [user(f"턴 {i} " + "word " * 300) for i in range(6)]
     ctx, window = _valve_stage(
         [], turns, [], budget=10 ** 6, context_length=1000,

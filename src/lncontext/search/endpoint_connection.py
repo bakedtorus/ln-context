@@ -6,8 +6,8 @@ address, which :func:`as_connection` reads as a connection without a key or a bu
 
 The API key never leaves this value but in the request header: ``repr`` and ``str`` mask it, and the texts built here
 (:func:`refused_credentials_text`, :func:`untrusted_certificate_hint`) name the settings to check, never a value.
-:func:`open_authenticated` puts the header on the request as an unredirected one, so a server that answers with a
-redirect does not make ``urllib`` carry the key to another address.
+:func:`open_authenticated` puts the header on the request as an unredirected one: the opener follows no redirect,
+and were one followed, ``urllib`` would still not carry the key to another address.
 
 Module boundary: :mod:`lnportableio` and the standard library; no settings file and no environment is read here.
 """

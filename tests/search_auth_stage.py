@@ -2,7 +2,7 @@
 
 :func:`search_server` runs one server that answers ollama's ``/api/embed`` and vLLM's ``/classify``. It keeps the headers
 of every request, refuses a request whose key header is not the one it expects with the status the test sets, and can
-send every request on to another address. Over https it shows ``fixtures/tls/test_server.pem``, which
+answer every request, GET or POST, with a redirect of the status the test sets to another address. Over https it shows ``fixtures/tls/test_server.pem``, which
 :data:`TEST_CA` signed and :data:`UNRELATED_CA` did not; the certificate names ``localhost`` and ``127.0.0.1``.
 """
 
@@ -16,6 +16,7 @@ from email.message import Message
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Iterator, List, Optional, Tuple
+from urllib.parse import urlsplit
 
 from lncontext.body.corpus_assembly import MEASURED_DIMENSION
 
@@ -33,6 +34,7 @@ class SearchServer(ThreadingHTTPServer):
         self.expected = expected
         self.refusal = refusal
         self.redirect_to: Optional[str] = None
+        self.redirect_status = 302
         self.seen: List[Tuple[str, Message]] = []
         self.scheme = "https" if tls else "http"
         if tls:
@@ -53,16 +55,13 @@ class _Answer(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802 — the name http.server calls
         self.server.seen.append((self.path, self.headers))
-        self._say(200, {"embeddings": []})
+        if not self._redirected():
+            self._say(200, {"embeddings": []})
 
     def do_POST(self) -> None:  # noqa: N802
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.server.seen.append((self.path, self.headers))
-        if self.server.redirect_to is not None:
-            self.send_response(302)
-            self.send_header("Location", self.server.redirect_to + self.path)
-            self.send_header("Content-Length", "0")
-            self.end_headers()
+        if self._redirected():
             return
         if self.server.expected is not None and self.headers[self.server.expected[0]] != self.server.expected[1]:
             self._say(self.server.refusal, {"error": "refused"})
@@ -70,6 +69,16 @@ class _Answer(BaseHTTPRequestHandler):
             self._say(200, {"data": [{"probs": [1.0]}]})
         else:
             self._say(200, {"embeddings": [[1.0] + [0.0] * (MEASURED_DIMENSION - 1) for _ in body["input"]]})
+
+    def _redirected(self) -> bool:
+        if self.server.redirect_to is None:
+            return False
+        self.send_response(self.server.redirect_status)
+        # A proxy is asked for the whole URL; the path alone is what moves to the other address.
+        self.send_header("Location", self.server.redirect_to + urlsplit(self.path).path)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+        return True
 
     def _say(self, status: int, document: Any) -> None:
         raw = json.dumps(document).encode("utf-8")

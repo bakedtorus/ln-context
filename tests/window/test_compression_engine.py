@@ -120,7 +120,7 @@ def test_예산이_수렴한다() -> None:
 
     engine.compress(messages, context_length=8000, actual_tokens=7800)
 
-    # 목표와 번 것은 같은 내부 눈금으로 잰다 — tiktoken이든 char/4든.
+    # 목표와 번 것은 같은 내부 눈금으로 잰다.
     audit = engine.last_audit()
     assert audit is not None and audit.removal_target > 0
     assert audit.credited >= audit.removal_target
@@ -139,7 +139,7 @@ def test_외부_예산과_잔존목표를_같은_내부_눈금으로_환산한�
         lambda: TokenEstimator(
             mode=ESTIMATOR_CHAR_FALLBACK,
             label="char/4",
-            fallback_reason="tiktoken absent (ImportError)",
+            fallback_reason="tokenizer absent",
         ),
     )
     engine = WindowCompressionEngine(
@@ -160,7 +160,7 @@ def test_외부_예산과_잔존목표를_같은_내부_눈금으로_환산한�
     ]
     assert coordinates == [
         "token coordinates — external[rough_manual] 500 · "
-        "internal[char/4 fallback: tiktoken absent (ImportError)] 400 · "
+        "internal[char/4 fallback: tokenizer absent] 400 · "
         "token scale 0.800 · "
         "removal budget[external] 100 · removal budget[internal] 80 · "
         "remaining cap[external] 400 · remaining cap[internal] 320"
@@ -338,9 +338,9 @@ def test_문턱이_판단을_설정에_맡긴다() -> None:
 
 def _estimator(mode: str) -> TokenEstimator:
     if mode == ESTIMATOR_TOKENIZER:
-        return TokenEstimator(mode=mode, label="tiktoken:cl100k_base")
+        return TokenEstimator(mode=mode, label="some-tokenizer")
     return TokenEstimator(
-        mode=mode, label="char/4", fallback_reason="tiktoken absent (ImportError)"
+        mode=mode, label="char/4", fallback_reason="tokenizer absent"
     )
 
 
@@ -367,7 +367,7 @@ def test_외부_값이_0이면_내부_계수기와_폴백을_따로_적는다(
     assert len(said) == 1
     assert "external[none] absent" in said[0]
     assert (
-        "internal[char/4 fallback: tiktoken absent (ImportError)] " in said[0]
+        "internal[char/4 fallback: tokenizer absent] " in said[0]
     )
     audit = engine.last_audit()
     assert audit is not None
@@ -407,17 +407,8 @@ def test_계수기_갈래는_환산을_한_번_더_하지_않는다(monkeypatch,
     assert audit.internal_estimator == _estimator(mode).describe()
 
 
-def test_글자_폴백으로_세도_압축이_발동해_잔존_목표까지_줄인다(
-    monkeypatch,
-) -> None:
-    """폴백 눈금 위에서도 예산과 잔존 목표는 같은 저울이다."""
-    from lncontext.window import token_count
-
-    monkeypatch.setattr(token_count, "_encoder", None)
-    monkeypatch.setattr(token_count, "_encoder_checked", True)
-    monkeypatch.setattr(
-        token_count, "_fallback_reason", "tiktoken absent (ImportError)"
-    )
+def test_글자_추정으로_세도_압축이_발동해_잔존_목표까지_줄인다() -> None:
+    """글자 눈금 위에서도 예산과 잔존 목표는 같은 저울이다."""
     engine = WindowCompressionEngine(WindowConfig(protect_last_n=5))
     messages = _busy_session()
 
@@ -426,6 +417,6 @@ def test_글자_폴백으로_세도_압축이_발동해_잔존_목표까지_줄�
 
     audit = engine.last_audit()
     assert audit is not None
-    assert audit.internal_estimator.startswith("char/4 fallback: ")
+    assert audit.internal_estimator == "char/4"
     assert audit.internal_output < audit.internal_input
     assert audit.internal_output <= audit.internal_target

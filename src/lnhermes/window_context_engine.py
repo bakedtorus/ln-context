@@ -719,7 +719,7 @@ class WindowContextEngine(ContextEngine):  # type: ignore[misc]  # 호스트 기
         """응답의 토큰 계수를 받는다 — 다음 ``should_compress``/``compress`` 의 재료.
 
         여기 실린 ``prompt_tokens`` 는 **실 모델 토크나이저**가 센 값이고, 창
-        패키지의 계수기는 cl100k(없으면 글자 추정)로 센다. 두 눈금의 어긋남을
+        패키지의 계수기는 글자 수로 추정한다(``char/4``). 두 눈금의 어긋남을
         어디서 결속할지는 창 패키지 안쪽의 결정이다(:mod:`lnhermes` 도크의
         ``_token_scale`` 항) — 어댑터는 **잰 값을 그대로** 넘기고, 그 어긋남이
         실제로 얼마인지는 :meth:`_observe_token_scale` 이 압축마다 적는다.

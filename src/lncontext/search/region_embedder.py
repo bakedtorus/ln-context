@@ -146,7 +146,8 @@ def ollama_embed_transport(
     :func:`~lnportableio.loopback_endpoint.open_url_bypassing_proxy_if_loopback`
     으로 연다 — 접속처의 호스트가 loopback 이름이면 빈 ``ProxyHandler`` 의
     opener로 보내, 환경의 ``http_proxy`` 가 «이 기계»로 갈 요청을 기계 밖으로
-    싣지 못하게 한다. 그 밖의 접속처는 기본 opener대로 환경의 프록시를 따른다.
+    싣지 못하게 한다. 그 밖의 접속처는 환경의 프록시를 따른다.
+    어느 쪽도 HTTP 3xx 리디렉션을 따라가지 않고 ``HTTPError`` 로 올린다.
     고른 길은 그 잎의 debug 로그로 남는다.
 
     ★*host* 는 주소 하나이거나 연결 명세(:class:`~lncontext.search.endpoint_connection.EndpointConnection`)다. 명세의
