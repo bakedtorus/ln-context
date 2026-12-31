@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Contributing Guide & Security Reporting
+    url: https://github.com/bakedtorus/ln-context/blob/main/CONTRIBUTING.md
+    about: Read contribution guidelines, test commands, and how to report security issues privately.
+  - name: Documentation (README)
+    url: https://github.com/bakedtorus/ln-context/blob/main/README.md
+    about: Setup, supported hosts, search configuration, and troubleshooting.

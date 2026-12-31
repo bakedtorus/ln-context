@@ -1,0 +1,45 @@
+name: Feature or behaviour change
+description: Propose a new feature, host integration, stage template, or change to existing behaviour.
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        As noted in `CONTRIBUTING.md`, please open an issue before submitting a pull request that changes existing behaviour or adds a new public name so we can align on the direction first.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+      description: Who encounters this issue, under what conditions, and what concrete limitation or cost does it cause?
+      placeholder: Describe the scenario and why the current behaviour does not cover it.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - MCP tools / store model
+        - Agent host wiring & hooks (Claude Code / Codex / Antigravity / Hermes)
+        - Local or remote search (embedder / reranker / lexical)
+        - Stage definitions & domain templates
+        - Backup, archive, or recovery merge
+        - Installer, CLI, or documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed direction
+      description: Describe the behaviour, interface, or boundary you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and trade-offs
+      description: Note any alternative approaches you considered, compatibility constraints, or scope boundaries.
+    validations:
+      required: false

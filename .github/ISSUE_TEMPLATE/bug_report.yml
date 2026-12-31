@@ -1,0 +1,73 @@
+name: Bug report
+description: Report unexpected behaviour, a refusal that was unclear, or an installation/wiring problem.
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug in **ln(context)**.
+        For security vulnerabilities, please do **not** open a public issue — write to `baked.torus@gmail.com` instead (see `CONTRIBUTING.md`).
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe what went wrong, which component or tool was involved, and what you expected to happen instead.
+      placeholder: "Example: Calling retrieve_nodes from Antigravity Desktop App returned store_absent even though .ln_context/ exists in the opened folder."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the minimal steps or commands to reproduce the issue.
+      placeholder: |
+        1. Run ...
+        2. Call ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: dropdown
+    id: host
+    attributes:
+      label: Agent host
+      description: Which agent host or entry point were you using?
+      options:
+        - Claude Code
+        - Codex
+        - Antigravity App
+        - Antigravity CLI
+        - Antigravity IDE
+        - Hermes
+        - CLI / Installer (`lninstaller`, `lncontext-*`)
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Linux
+        - Windows (native)
+        - Windows (WSL)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: ln(context) and Python version
+      description: Include the tag/commit (e.g. `v1.0.0`), Python version, and optional embedding/reranker server if relevant.
+      placeholder: ln-context v1.0.0, Python 3.12, Ollama 0.x (optional)
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error output, refusal JSON, or logs
+      description: Paste any refusal payload, traceback, or relevant stderr/owner log lines. Remove API keys, tokens, and private paths before submitting.
+      render: text
+    validations:
+      required: false
