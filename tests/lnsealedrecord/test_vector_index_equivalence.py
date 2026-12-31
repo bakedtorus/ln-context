@@ -8,7 +8,9 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
+from typing import Any, List
 
 from vector_index_scenario import run
 
@@ -19,6 +21,22 @@ from lnsealedrecord.result_breadth import ResultBreadth
 from lnsealedrecord.routing_policy import RoutingPolicy
 
 GOLDEN = Path(__file__).with_name("vector_index_golden.json")
+SCORE_PATHS = ("exact", "routed", "allowed", "retracted", "after_rebuild")
+# Dot products rounded to 5 decimals can straddle a half-way boundary by 1 ULP across BLAS/SIMD builds.
+SCORE_ABS_TOL = 2e-5
+
+
+def _assert_matches_equivalent(actual: List[List[List[Any]]], expected: List[List[List[Any]]], path: str) -> None:
+    assert len(actual) == len(expected), f"{path}: query count {len(actual)} != {len(expected)}"
+    for query_index, (actual_rows, expected_rows) in enumerate(zip(actual, expected)):
+        assert len(actual_rows) == len(expected_rows), f"{path}[{query_index}]: row count mismatch"
+        for row_index, (actual_row, expected_row) in enumerate(zip(actual_rows, expected_rows)):
+            assert actual_row[:3] == expected_row[:3] and actual_row[4:] == expected_row[4:], (
+                f"{path}[{query_index}][{row_index}]: {actual_row!r} != {expected_row!r}"
+            )
+            assert math.isclose(actual_row[3], expected_row[3], abs_tol=SCORE_ABS_TOL), (
+                f"{path}[{query_index}][{row_index}]: score {actual_row[3]!r} != {expected_row[3]!r}"
+            )
 
 
 def test_the_moved_index_answers_every_path_as_it_did_before(tmp_path: Path) -> None:
@@ -32,6 +50,8 @@ def test_the_moved_index_answers_every_path_as_it_did_before(tmp_path: Path) -> 
     answers = json.loads(json.dumps(run(tmp_path, classes)))
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
     assert answers["trained"] is True and answers["rebuilt"] is True
-    for path in ("exact", "routed", "allowed", "retracted", "after_rebuild"):
-        assert answers[path] == golden[path], path
-    assert answers == golden
+    for path in SCORE_PATHS:
+        _assert_matches_equivalent(answers[path], golden[path], path)
+    assert {k: v for k, v in answers.items() if k not in SCORE_PATHS} == {
+        k: v for k, v in golden.items() if k not in SCORE_PATHS
+    }
