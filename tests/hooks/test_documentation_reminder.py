@@ -387,7 +387,7 @@ def test_overflow_drops_the_least_recently_updated_row(
 
 
 def _stop_in_a_process(path: Path) -> str:
-    return ReminderStateFile(path).apply("claude:s", "stop", active=False).decision
+    return ReminderStateFile(path).apply("claude:s", "stop", active=False, timeout_seconds=5.0).decision
 
 
 def test_concurrent_stops_remind_once(tmp_path: Path) -> None:
