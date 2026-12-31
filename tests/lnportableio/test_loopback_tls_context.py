@@ -92,7 +92,11 @@ def test_a_remote_request_is_opened_with_the_context_and_the_environments_proxy(
     assert proxy.proxies == {"https": "http://proxy.example.invalid:3128"}  # type: ignore[attr-defined]
     [https] = [one for one in handlers if isinstance(one, urllib.request.HTTPSHandler)]
     used = https._context  # type: ignore[attr-defined]
-    assert used is context if with_bundle else used.verify_mode == ssl.CERT_REQUIRED and used.check_hostname
+    if with_bundle:
+        assert used is context
+    else:
+        # Python 3.11 leaves HTTPSHandler._context as None until HTTPSConnection creates the default verified context.
+        assert used is None or (used.verify_mode == ssl.CERT_REQUIRED and used.check_hostname)
 
 
 # ------------------------------------------------------------- redirects
