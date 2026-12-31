@@ -5,7 +5,7 @@
 «리랭커 없이 후보 차례로 답하고 경고를 싣는» 갈래로 받는다. 부분 점수로 순위를 내지 않는다.
 
 서빙은 72번 서버 vLLM의 Nemotron(compose lnctx-rerank)이고 :func:`vllm_classify_transport` 가 그 /classify를 문서마다
-한 요청씩 동시에 부른다(설계의 payload). 접속처는 여는 쪽이 search 구역에서 읽어 준다. :class:`HostFollowingReranker` 는 부를 때마다 그 주소를 다시
+한 요청씩 동시에 부른다(설계의 payload). HTTP 401·403은 :class:`RerankerAuthError` 로 갈린다. 접속처는 여는 쪽이 search 구역에서 읽어 준다. :class:`HostFollowingReranker` 는 부를 때마다 그 주소를 다시
 물어, 파일을 고친 다음 리랭크가 새 주소를 쓴다.
 """
 
@@ -21,7 +21,16 @@ import urllib.request
 import threading
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from lnportableio.loopback_endpoint import open_url_bypassing_proxy_if_loopback
+from lncontext.search.endpoint_connection import (
+    REFUSED_CREDENTIALS_STATUSES,
+    Endpoint,
+    as_connection,
+    open_authenticated,
+    refused_credentials_text,
+    tls_context_of,
+    untrusted_certificate_hint,
+)
+from lnportableio.loopback_endpoint import url_without_userinfo
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +52,13 @@ class RerankerUnreachable(RerankerFault):
 
 class RerankerNotConfigured(RerankerFault):
     """리랭커 주소가 서 있지 않다 — 글이 그 주소가 설 자리를 말한다."""
+
+
+class RerankerAuthError(RerankerFault):
+    """리랭커의 인증이 서지 않았다 — 서버가 HTTP 401·403으로 거절했거나, 설정이 API 키를 내지 못했다.
+
+    글은 설정 자리와 점검할 키를 말하고, API 키의 값은 싣지 않는다.
+    """
 
 
 class Reranker:
@@ -71,18 +87,20 @@ class Reranker:
 class HostFollowingReranker(Reranker):
     """부를 때마다 주소를 다시 묻는 리랭커 — 주소가 바뀌면 transport를 새 주소로 다시 짓는다.
 
-    *host_of* 는 지금의 주소를, 서 있지 않으면 ``None`` 을 답한다. 주소가 없을 때의 리랭크는
-    :class:`RerankerNotConfigured` 이고 그 글은 *absent_text* 다(주소가 설 자리를 말한다). *transport_of* 는 주소 하나의
+    *host_of* 는 지금의 주소나 연결 명세(:class:`~lncontext.search.endpoint_connection.EndpointConnection`)를, 서 있지
+    않으면 ``None`` 을 답한다. 명세의 어느 칸이든 바뀌면(API 키·헤더·CA 번들 포함) transport를 다시 짓는다. 주소가 없을 때의 리랭크는
+    :class:`RerankerNotConfigured` 이고 그 글은 *absent_text* 다(주소가 설 자리를 말한다). *transport_of* 는 *host_of* 가 답한 것 하나의
     transport를 짓는다(시험의 주입점).
     """
 
-    def __init__(self, host_of: Callable[[], Optional[str]], absent_text: str,
-                 transport_of: Callable[[str], RerankTransport] = lambda host: vllm_classify_transport(host)) -> None:
+    def __init__(self, host_of: Callable[[], Optional[Endpoint]], absent_text: str,
+                 transport_of: Callable[[Any], RerankTransport] = lambda host: vllm_classify_transport(host)) -> None:
         super().__init__(self._call, "")
         self._host_of = host_of
         self._absent_text = absent_text
         self._transport_of = transport_of
         self._lock = threading.Lock()
+        self._endpoint: Optional[Endpoint] = None
         self._built: Optional[RerankTransport] = None
 
     def host(self) -> str:
@@ -90,18 +108,23 @@ class HostFollowingReranker(Reranker):
             return self._host
 
     def _current(self) -> RerankTransport:
-        host = self._host_of()
+        endpoint = self._host_of()
         with self._lock:
-            if host is None:
-                self._host, self._built = "", None
+            if endpoint is None:
+                self._host, self._endpoint, self._built = "", None, None
                 raise RerankerNotConfigured(self._absent_text)
-            if self._built is None or host != self._host:
-                if self._host:
-                    logger.info("reranker address changed — %s → %s", self._host, host)
+            if self._built is None or endpoint != self._endpoint:
+                host = as_connection(endpoint).host
+                if not self._host:
+                    logger.info("reranker wired — %s", url_without_userinfo(host))
+                elif host != self._host:
+                    logger.info("reranker address changed — %s → %s", url_without_userinfo(self._host),
+                                url_without_userinfo(host))
                 else:
-                    logger.info("reranker wired — %s", host)
-                self._built = self._transport_of(host)
-                self._host = host
+                    logger.info("reranker credentials or CA bundle changed — %s", url_without_userinfo(host))
+                # 새 명세로 짓지 못하면 앞의 transport로 잇지 않는다 — 다음 호출이 다시 짓는다.
+                self._built, self._host, self._endpoint = None, host, endpoint
+                self._built = self._transport_of(endpoint)
             return self._built
 
     def _call(self, query: str, documents: Sequence[str]) -> List[float]:
@@ -116,14 +139,22 @@ def classify_payload(query: str, document: str) -> Dict[str, Any]:
             "add_special_tokens": False, "use_activation": False}
 
 
-def vllm_classify_transport(host: str, timeout: float = RERANK_TIMEOUT_SECONDS,
+def vllm_classify_transport(host: Endpoint, timeout: float = RERANK_TIMEOUT_SECONDS,
                             concurrency: int = RERANK_CONCURRENCY) -> RerankTransport:
     """vLLM pooling runner의 /classify — 문서마다 한 요청, 한 리랭크 안에서 *concurrency* 개까지 동시에.
 
     *timeout* 은 리랭크 한 번 전체의 시한이다. 요청마다의 시한은 남은 시간이고, 시한 안에 다
     답하지 않으면 남은 요청을 거두고 :class:`RerankerUnreachable` 로 끝난다.
+
+    *host* 는 주소 하나이거나 연결 명세다. 명세의 API 키는 요청마다 인증 헤더로 실린다. CA 번들을 쓸 수 없으면 그
+    파일과 설정 키를 말하는 :class:`RerankerFault` 다 — 검색은 후보 차례로 답한다.
     """
-    base = host.rstrip("/")
+    connection = as_connection(host)
+    base = connection.host.rstrip("/")
+    try:
+        ssl_context = tls_context_of(connection, "rerank")
+    except ValueError as refused:
+        raise RerankerFault(str(refused)) from refused
 
     def one(query: str, document: str, deadline: float) -> float:
         remaining = deadline - time.monotonic()
@@ -132,12 +163,16 @@ def vllm_classify_transport(host: str, timeout: float = RERANK_TIMEOUT_SECONDS,
         request = urllib.request.Request(base + "/classify", data=json.dumps(classify_payload(query, document)).encode(),
                                          headers={"Content-Type": "application/json"})
         try:
-            with open_url_bypassing_proxy_if_loopback(request, timeout=remaining) as answer:
+            with open_authenticated(request, connection, remaining, ssl_context) as answer:
                 body = json.loads(answer.read().decode("utf-8"))
         except urllib.error.HTTPError as refused:
+            if refused.code in REFUSED_CREDENTIALS_STATUSES:
+                raise RerankerAuthError(refused_credentials_text("the reranker", base, refused.code, connection,
+                                                                 "rerank")) from refused
             raise RerankerFault(f"the reranker at {base} answered HTTP {refused.code}") from refused
         except (urllib.error.URLError, TimeoutError, OSError) as unreachable:
-            raise RerankerUnreachable(f"could not reach the reranker at {base}: {unreachable}") from unreachable
+            hint = untrusted_certificate_hint(getattr(unreachable, "reason", unreachable), connection, "rerank")
+            raise RerankerUnreachable(f"could not reach the reranker at {base}: {unreachable}.{hint}") from unreachable
         try:
             return float(body["data"][0]["probs"][0])
         except (KeyError, IndexError, TypeError, ValueError) as malformed:
@@ -160,5 +195,5 @@ def vllm_classify_transport(host: str, timeout: float = RERANK_TIMEOUT_SECONDS,
     return transport
 
 
-__all__ = ["RERANK_MODEL", "Reranker", "RerankerFault", "RerankerUnreachable", "classify_payload",
-           "vllm_classify_transport"]
+__all__ = ["HostFollowingReranker", "RERANK_MODEL", "Reranker", "RerankerAuthError", "RerankerFault",
+           "RerankerNotConfigured", "RerankerUnreachable", "classify_payload", "vllm_classify_transport"]

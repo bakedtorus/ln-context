@@ -79,6 +79,32 @@ $ python -m lninstaller --rewire
 
 `rerank_host`는 선택 항목으로, 검색 후보의 순위를 재정렬(rerank)하는 vLLM `/classify` 엔드포인트 주소입니다. 검색할 때마다 설정 파일을 다시 읽으므로 값을 수정해도 서버를 재시작할 필요가 없습니다. 로컬 머신 외부의 주소를 지정하면 노드 본문이 해당 주소로 전송되므로 주의하세요.
 
+### HTTPS와 API 키를 사용하는 원격 서버
+
+게이트웨이 뒤에 있는 Ollama나 vLLM 서버는 API 키를 요구하거나 사설 CA가 발급한 인증서를 사용할 수 있습니다. 서버마다 `embed_` 또는 `rerank_` 접두사가 붙은 선택 설정 키 네 개를 제공합니다.
+
+```json
+{
+  "embed_host": "https://embed.example.com",
+  "embed_api_key_env": "EMBED_API_KEY",
+  "embed_ca_bundle": "/etc/ssl/private-ca.pem",
+  "rerank_host": "https://rerank.example.com",
+  "rerank_api_key_file": "/run/secrets/rerank_api_key",
+  "rerank_api_key_header": "X-API-Key"
+}
+```
+
+| 설정 키 | 역할 |
+|---|---|
+| `embed_api_key_env`, `rerank_api_key_env` | API 키가 담긴 환경 변수의 이름 |
+| `embed_api_key_file`, `rerank_api_key_file` | API 키를 한 줄로 저장한 파일의 절대 경로 |
+| `embed_api_key_header`, `rerank_api_key_header` | API 키 원문을 전송할 헤더 이름. 지정하지 않으면 `Authorization: Bearer <key>`로 전송합니다 |
+| `embed_ca_bundle`, `rerank_ca_bundle` | 서버 인증서를 서명한 CA의 PEM 파일 절대 경로. 시스템 CA 대신 이 파일로 인증서를 검증합니다 |
+
+서버마다 `_env`와 `_file` 중 하나만 지정하세요. 설정 파일에 API 키를 평문으로 적는 `embed_api_key`와 `rerank_api_key`는 허용하지 않으며, 인증서 검증을 끄는 옵션도 제공하지 않습니다. `http`에서는 API 키가 암호화되지 않은 채 전송되므로 원격 주소에는 `https`를 사용하세요. 키 파일을 바꾸면 다음 검색부터 바로 적용되지만, 같은 경로에서 CA 번들 파일의 내용만 바꾼 경우에는 저장소의 소유 프로세스를 다시 시작해야 적용됩니다.
+
+서버가 HTTP 401 또는 403으로 응답해도 `retrieve_nodes`는 검색 결과를 반환합니다. 임베딩 서버가 인증을 거절하면 `embedder_auth_failed` 사유와 함께 키워드 검색 결과를, 리랭커가 인증을 거절하면 `reranker_auth_failed` 사유와 함께 재정렬하지 않은 결과를 반환합니다. 이때 고지에는 서버 주소, 설정 파일 경로, 점검할 설정 키가 표시됩니다. Hermes에서는 플러그인 항목에 같은 키를 설정합니다. 자세한 내용은 `python -m lninstaller help embedding`에서 확인할 수 있습니다.
+
 ## 데이터 및 설정 경로
 
 | 경로 | 역할 |

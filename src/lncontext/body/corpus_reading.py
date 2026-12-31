@@ -14,9 +14,10 @@ retrieve의 한 판은 후보 수 · 낱말 섞음 · 리랭크 여부를 더 �
 문장 골격 셋(무엇이 0인가 · 어디까지 봤나 · 전부가 아니다)은 계승 A9
 (``management_finding`` 의 경계 진술)의 뼈대 그대로다.
 
-★**강등 셋은 뭉치지 않는다**: 색인이 비었으면 ``unindexed`` · 차는 중이면
-``indexing`` · 임베더가 죽었으면 ``embedder_down``. 라벨은 **색인 몫으로 좁혀**
-말한다 — 임베더가 죽거나 색인이 차는 동안은 낱말(BM25)이 답한다.
+★**강등 넷은 뭉치지 않는다**: 색인이 비었으면 ``unindexed`` · 차는 중이면
+``indexing`` · 임베더가 죽었으면 ``embedder_down`` · 임베딩 서버가
+인증을 거절했으면 ``embedder_auth_failed``. 라벨은 **색인 몫으로 좁혀**
+말한다 — 임베더가 답하지 못하거나 색인이 차는 동안은 낱말(BM25)이 답한다.
 """
 
 from __future__ import annotations
@@ -33,11 +34,12 @@ from lncontext.interface_text import (
     INCOMPLETE_SCOPE,
 )
 
-# 강등 어휘 셋(«강등 어휘 = 3종»).
+# 강등 어휘 넷 — 서버의 장애(embedder_down)와 인증 거절(embedder_auth_failed)은 고칠 자리가 다르다.
 UNINDEXED = "unindexed"
 INDEXING = "indexing"
 EMBEDDER_DOWN = "embedder_down"
-DEGRADATIONS: Tuple[str, ...] = (UNINDEXED, INDEXING, EMBEDDER_DOWN)
+EMBEDDER_AUTH_FAILED = "embedder_auth_failed"
+DEGRADATIONS: Tuple[str, ...] = (UNINDEXED, INDEXING, EMBEDDER_DOWN, EMBEDDER_AUTH_FAILED)
 
 
 @dataclass(frozen=True)
@@ -65,7 +67,7 @@ class CorpusReading:
             raise ValueError(
                 "degradation outside the vocabulary: "
                 f"{self.degradation!r} — allowed: {DEGRADATIONS}. "
-                "Folding the three reasons into one label loses "
+                "Folding the reasons into one label loses "
                 "which one it was."
             )
 

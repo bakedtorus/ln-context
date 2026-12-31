@@ -43,6 +43,7 @@ from lncontext.body.confrontation_hit import ConfrontationHit
 from lncontext.body.confrontation_result import ConfrontationResult
 from lncontext.body.corpus_indexer import ItemCorpusIndexer
 from lncontext.body.corpus_reading import (
+    EMBEDDER_AUTH_FAILED,
     EMBEDDER_DOWN,
     INDEXING,
     UNINDEXED,
@@ -53,8 +54,14 @@ from lncontext.body.scope_filter import ScopeFilter
 from lncontext.body.searchable_corpus import SearchableCorpus
 from lncontext.search.embedding_prompts import document_embedding_text
 from lncontext.search.lexical_index import LexicalIndex, applies_to
-from lncontext.search.region_embedder import EmbeddingError
-from lncontext.search.reranker_client import Reranker, RerankerFault, RerankerNotConfigured, RerankerUnreachable
+from lncontext.search.region_embedder import EmbeddingAuthError, EmbeddingError
+from lncontext.search.reranker_client import (
+    Reranker,
+    RerankerAuthError,
+    RerankerFault,
+    RerankerNotConfigured,
+    RerankerUnreachable,
+)
 from lncontext.search.retrieve_ranking import floor_passing, rerank_order, rrf_fuse
 from lnsealedrecord.result_breadth import ResultBreadth
 from lncontext.search.text_embedder import TextEmbedder
@@ -105,11 +112,26 @@ def confrontation_query(gist: str, body: str) -> str:
     return f"{gist}\n{body}" if gist else body
 
 
-# 리랭커 없이 답한 사유 — 접속처가 없다 ⊥ 닿지 못했다 ⊥ 답이 어긋났다.
+# 리랭커 없이 답한 사유 — 접속처가 없다 ⊥ 닿지 못했다 ⊥ 인증이 서지 않았다 ⊥ 답이 어긋났다.
 RERANKER_NOT_CONFIGURED = "reranker_not_configured"
 RERANKER_UNREACHABLE = "reranker_unreachable"
+RERANKER_AUTH_FAILED = "reranker_auth_failed"
 RERANKER_FAULT = "reranker_fault"
 SEVERITY_WARNING = "warning"
+
+
+@dataclass(frozen=True)
+class EmbedderFailure:
+    """벡터 몫이 빠진 까닭 — 강등 라벨과, 고지가 싣는 원인 글(인증 거절만 싣는다)."""
+
+    label: str
+    detail: str = ""
+
+    @classmethod
+    def of(cls, failure: Exception) -> "EmbedderFailure":
+        if isinstance(failure, EmbeddingAuthError):
+            return cls(EMBEDDER_AUTH_FAILED, str(failure))
+        return cls(EMBEDDER_DOWN)
 
 
 @dataclass(frozen=True)
@@ -212,7 +234,7 @@ class CorpusConfrontation:
     ) -> CorpusReading:
         """질의 하나 → 히트 + 경계의 진술(2~7항) — 대면이 쓰는 한 판.
 
-        임베더가 죽었으면 같은 모집단의 BM25 상위 상한만큼이 답하고(코사인 문턱은 걸지 않는다), 색인이 차는 동안은
+        임베더가 죽었거나 인증을 거절했으면 같은 모집단의 BM25 상위 상한만큼이 답하고(코사인 문턱은 걸지 않는다), 색인이 차는 동안은
         색인이 덮지 못한 번호의 BM25 상위를 벡터 히트 뒤에 상한까지 더한다. 두 경우 모두 lexical_fallback 경고가
         notices 맨 앞에 선다.
         """
@@ -220,16 +242,16 @@ class CorpusConfrontation:
         asked = self._capped(query, notices)
         rows = self._corpus.rows(scope)
         breadth = self._breadth()
-        vector, above, degraded = self._vector(asked, rows, breadth)
+        vector, above, failed = self._vector(asked, rows, breadth)
         self._fill_halt_notice(notices)
         newest = max(rows, default=0)
-        degradation = self._degradation(len(rows), newest, degraded)
+        degradation = self._degradation(len(rows), newest, failed)
         hits = list(self._vector_hits(vector, rows))
         cap = breadth.cap_count()
-        if degraded:
+        if failed is not None:
             lexical = self._lexical().top(asked, set(rows), cap if cap is not None else len(rows))
             hits = [self._hit(no, rows, LEXICAL_GROUND) for no, _ in lexical]
-            notices.insert(0, self._lexical_fallback_notice(EMBEDDER_DOWN))
+            notices.insert(0, self._embedder_failure_notice(failed))
         elif degradation in (INDEXING, UNINDEXED):
             uncovered = self._uncovered(rows)
             room = (cap if cap is not None else len(rows)) - len(hits)
@@ -280,17 +302,18 @@ class CorpusConfrontation:
         try:
             matches = self._indexer.search(asked, ResultBreadth.top(counts.candidates), allowed)
         except (EmbeddingError, OSError) as failure:
+            failed = EmbedderFailure.of(failure)
             self._fill_halt_notice(notices)
-            logger.error("embedder is down — retrieve answers from word matching (BM25) only: %s", failure)
+            logger.error("%s — retrieve answers from word matching (BM25) only: %s", failed.label, failure)
             picked = [no for no, _ in self._lexical().top(asked, allowed, counts.output)]
-            warnings.append(self._lexical_fallback_notice(EMBEDDER_DOWN))
+            warnings.append(self._embedder_failure_notice(failed))
             return self._retrieve_reading(
-                [self._hit(no, rows, LEXICAL_GROUND) for no in picked], rows, scope, newest, EMBEDDER_DOWN,
+                [self._hit(no, rows, LEXICAL_GROUND) for no in picked], rows, scope, newest, failed.label,
                 (*warnings, *notices), candidate_count=len(picked), lexical_fused=True, reranked=False, rerank_ms=None,
             )
         # 색인 보강의 멈춤(손상 감지 포함)은 검색이 드러내므로 검색 뒤에 고지로 싣는다.
         self._fill_halt_notice(notices)
-        degradation = self._degradation(len(rows), newest, False)
+        degradation = self._degradation(len(rows), newest, None)
         cosine: Dict[int, float] = {}
         embedder_top: List[int] = []
         for match in matches:
@@ -461,29 +484,31 @@ class CorpusConfrontation:
 
     def _vector(
         self, query: str, rows: Dict[int, ItemRevision], breadth: ResultBreadth
-    ) -> Tuple[Tuple[Tuple[int, bool], ...], int, bool]:
-        """벡터 몫 — (번호, 문턱아래) 열 · 문턱 위 건수 · 임베더 사망 여부.
+    ) -> Tuple[Tuple[Tuple[int, bool], ...], int, Optional[EmbedderFailure]]:
+        """벡터 몫 — (번호, 문턱아래) 열 · 문턱 위 건수 · 임베더가 답하지 못한 까닭(답했으면 ``None``).
 
         임베더의 죽음은 **삼키지 않는다**: 크게 로그하고 사실을 돌려주어 부르는
-        쪽이 ``embedder_down`` 으로 라벨한다. 잡는 것은 임베딩 실패와
+        쪽이 ``embedder_down`` 으로, 인증 거절이면 ``embedder_auth_failed`` 로 라벨한다. 잡는 것은 임베딩 실패와
         전송 실패뿐이고(``OSError`` 에 ``URLError`` 가 든다) 프로그래밍 오류는
         그대로 올린다 — 넓게 잡으면 버그가 «임베더 사망»으로 위장된다.
         """
         try:
             matches = self._indexer.search(query, breadth, set(rows))
         except (EmbeddingError, OSError) as failure:
+            failed = EmbedderFailure.of(failure)
             logger.error(
-                "embedder is down — the whole vector share drops out "
+                "%s — the whole vector share drops out "
                 "(word matching answers instead): %s",
+                failed.label,
                 failure,
             )
-            return (), 0, True
+            return (), 0, failed
         picked = tuple(
             (ItemCorpusIndexer.item_number_of(match), match.is_below_floor())
             for match in matches
         )
         above = sum(1 for _, below in picked if not below)
-        return picked, above, False
+        return picked, above, None
 
     def _vector_hits(
         self,
@@ -527,14 +552,20 @@ class CorpusConfrontation:
         """모집단 가운데 벡터 색인에 아직 없는 번호들."""
         return set(rows) - self._indexer.indexed_items()
 
+    @classmethod
+    def _embedder_failure_notice(cls, failed: EmbedderFailure) -> Notice:
+        if failed.label == EMBEDDER_AUTH_FAILED:
+            return cls._lexical_fallback_notice(failed.label, detail=failed.detail)
+        return cls._lexical_fallback_notice(failed.label)
+
     @staticmethod
-    def _lexical_fallback_notice(reason: str) -> Notice:
+    def _lexical_fallback_notice(reason: str, **said: str) -> Notice:
         return Notice(
             kind=NOTICE_LEXICAL_FALLBACK,
             values={
                 "reason_tag": reason,
                 # 사유마다 제 문면 — indexing은 임베더가 살아 있고 덮지 못한 번호만 낱말로 찾는다.
-                "notice_text": text(f"notice.lexical_fallback.{reason}"),
+                "notice_text": text(f"notice.lexical_fallback.{reason}", **said),
                 "severity_tag": SEVERITY_WARNING,
             },
         )
@@ -575,6 +606,8 @@ class CorpusConfrontation:
                 reason, cause = RERANKER_NOT_CONFIGURED, str(failure)
             except RerankerUnreachable as failure:
                 reason, cause = RERANKER_UNREACHABLE, str(failure)
+            except RerankerAuthError as failure:
+                reason, cause = RERANKER_AUTH_FAILED, str(failure)
             except RerankerFault as failure:
                 reason, cause = RERANKER_FAULT, str(failure)
             else:
@@ -583,12 +616,16 @@ class CorpusConfrontation:
         if reranker is not None:
             host = reranker.host()
         logger.error("retrieve ranked without the reranker (%s) — host %r: %s", reason, host, cause)
+        said = text("notice.reranker_unavailable", reason_tag=reason)
+        if reason == RERANKER_AUTH_FAILED:
+            # 고칠 자리가 설정이다 — 원인 글이 그 자리와 키를 말한다(API 키의 값은 싣지 않는다).
+            said = f"{said} {cause}"
         warnings.append(
             Notice(
                 kind=NOTICE_RERANKER_UNAVAILABLE,
                 values={
                     "reason_tag": reason,
-                    "notice_text": text("notice.reranker_unavailable", reason_tag=reason),
+                    "notice_text": said,
                     "severity_tag": SEVERITY_WARNING,
                 },
             )
@@ -652,17 +689,17 @@ class CorpusConfrontation:
         )
 
     def _degradation(
-        self, population: int, newest: int, embedder_down: bool
+        self, population: int, newest: int, failed: Optional[EmbedderFailure]
     ) -> Optional[str]:
-        """강등 셋 — 뭉치지 않는다. 라벨은 **색인 몫**으로 좁혀 말한다.
+        """강등 넷 — 뭉치지 않는다. 라벨은 **색인 몫**으로 좁혀 말한다.
 
         «차는 중»의 판정 축은 둘이고 **어느 하나라도 참이면** 라벨한다: 번호 축
         (경계 N이 최신 M에 못 미친다 — probe의 N/M 비교)과 건수 축(든 것이
         모집단보다 적다). 경계는 넘치는 쪽에서만 신뢰되므로, 덜 찼는데 «다 찼다»로
         말하는 쪽으로는 틀리지 않게 한다.
         """
-        if embedder_down:
-            return EMBEDDER_DOWN
+        if failed is not None:
+            return failed.label
         if population == 0:
             return None  # 색인할 것이 애초에 없다 — 강등이 아니다.
         if self._indexer.covered() == 0:

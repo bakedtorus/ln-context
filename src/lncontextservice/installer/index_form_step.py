@@ -4,7 +4,8 @@ form 2.
 The stores are the store directories of the project registry's lines, each once.
 
 For each store, :func:`~lncontext.body.index_form_migration.migrate_index_form` does the work with an embedder at the
-``embed_host`` of the search settings area (``search_settings.json`` in the profile home) and the store's
+``embed_host`` of the search settings area (``search_settings.json`` in the profile home), with the API key and the CA
+bundle that area names for it, and the store's
 own domain definition
 (:func:`~lncontextservice.installer.store_schema.store_definition`). The work goes in batches of
 :data:`~lncontext.body.index_form_migration.MIGRATION_BATCH_NODES` nodes (:func:`migrate_in_batches`): the step calls
@@ -44,7 +45,8 @@ from lncontext.body.index_form_migration import (
     migrate_index_form,
 )
 from lncontext.body.searchable_corpus import SearchableCorpus
-from lncontext.search.region_embedder import EmbeddingError
+from lncontext.search.endpoint_connection import Endpoint, EndpointConnection
+from lncontext.search.region_embedder import EmbeddingAuthError, EmbeddingError
 from lncontextservice.body_limit_policy import read_body_max_chars
 from lncontextservice.installer.index_prune import old_generation_note
 from lncontext.store.store_ownership import StoreAlreadyOwnedError, store_ownership
@@ -71,6 +73,9 @@ WHERE = "index form"
 # The address the global layer writes when the person set none (wiring_intent) — the same text, read from there.
 _EMBED_HOST_ACTION = (f"start the embedding server at the embed_host address of search_settings.json (ollama with "
                       f"{MEASURED_MODEL}), then run the global installer again")
+_EMBED_AUTH_ACTION = ("set embed_api_key_env or embed_api_key_file (and embed_api_key_header when the server reads the "
+                      "key from its own header) in search_settings.json to a key the embedding server takes, then run "
+                      "the global installer again")
 _STALLED_ACTION = ("run the global installer again; if it stops at the same node, send the run log — the index stays "
                    "form 1 and the nodes already put in are kept")
 _OWNED_ACTION = "end the session or server that has this store open, then run the global installer again"
@@ -88,6 +93,11 @@ class HeldStore:
     origin: str
     # Where *embed_host* was taken from — a [failed] embedding line names it; empty when not said.
     embed_host_source: str = ""
+    # Asked at every embedding for the address with its API key and CA bundle; the address alone when not given.
+    embed_connection_of: Optional[Callable[[], EndpointConnection]] = None
+
+    def embed_endpoint(self) -> Endpoint:
+        return self.embed_host if self.embed_connection_of is None else self.embed_connection_of()
 
 
 @dataclass(frozen=True)
@@ -102,15 +112,16 @@ class OpenedForMigration:
 OpenStore = Callable[[HeldStore], ContextManager[OpenedForMigration]]
 
 
-def held_stores(registry_directory: Optional[Path], embed_host: str, embed_host_source: str = "") -> List[HeldStore]:
+def held_stores(registry_directory: Optional[Path], embed_host: str, embed_host_source: str = "",
+                embed_connection_of: Optional[Callable[[], EndpointConnection]] = None) -> List[HeldStore]:
     """The stores of this machine (module doc), each once, in registry order; *embed_host_source* says where
-    *embed_host* came from."""
+    *embed_host* came from, and *embed_connection_of* answers it with its API key and CA bundle."""
     stores: dict[Path, HeldStore] = {}
     entries = ProjectRegistry(registry_directory).entries() if registry_directory is not None else ()
     for entry in entries:
         directory = Path(entry.store_directory).resolve()
         stores.setdefault(directory, HeldStore(directory, embed_host, f"registry {entry.name or entry.store_id}",
-                                               embed_host_source))
+                                               embed_host_source, embed_connection_of))
     return list(stores.values())
 
 
@@ -133,8 +144,7 @@ def _opened_for_migration(store: HeldStore, settings: SurfaceSettings,
     """What :func:`open_for_migration` opens once the store is held."""
     cache_path = str(store.directory / CACHE_FILE_NAME)
     generation = embedder_generation()
-    embed_host = store.embed_host
-    embedder = build_ollama_embedder(cache_path, lambda: embed_host)
+    embedder = build_ollama_embedder(cache_path, store.embed_endpoint)
     # Attach, not build: the store stands already and its form is its own definition's (no DDL from the installer).
     context = attach_body_context(database_path)
     built: dict[int, ItemCorpusIndexer] = {}
@@ -203,6 +213,10 @@ def index_form_outcome(store: HeldStore, open_store: OpenStore) -> InstallOutcom
             result = migrate_in_batches(where, lambda after_no: migrate_index_form(
                 opened.index_directory, opened.indexer_of_form, opened.searchable_rows, MIGRATION_BATCH_NODES,
                 after_no))
+    except EmbeddingAuthError as refused:
+        logger.error("index form — %s failed: %s why=embedder_auth_failed", store.directory, refused)
+        return InstallOutcome.failure(where, "the embedding server refused the credentials; the index stays form 1",
+                                      cause=str(refused), action=_EMBED_AUTH_ACTION)
     except EmbeddingError as unreachable:
         logger.error("index form — %s failed: %s (address %s from %s)", store.directory, unreachable,
                      store.embed_host, store.embed_host_source or "unsaid")
@@ -258,6 +272,7 @@ def product_held_stores(environ: Mapping[str, str], user_home: Path,
         registry_directory = runtime_area(environ, user_home).root
     from lncontextservice.search_settings import (
         EMBED_HOST_KEY,
+        embed_connection_reader,
         required_embed_host,
         search_settings_path,
     )
@@ -266,10 +281,17 @@ def product_held_stores(environ: Mapping[str, str], user_home: Path,
     home = profile_home_from_environment(environ)
     embed_host = required_embed_host(home)
 
-    return held_stores(registry_directory, embed_host, f"{EMBED_HOST_KEY} of {search_settings_path(home)}")
+    # The API key is resolved when a store is embedded, not here: prune-index reads the same stores and embeds nothing.
+    return held_stores(registry_directory, embed_host, f"{EMBED_HOST_KEY} of {search_settings_path(home)}",
+                       embed_connection_reader(home, environ))
 
 
 def _product_stores(run: GlobalRun) -> List[HeldStore]:
+    from lncontextservice.search_settings import required_embed_connection
+    from lncontextservice.surface.server_environment import profile_home_from_environment
+
+    # This step embeds: an API key or a CA bundle that cannot be used stops it here, once, instead of once per store.
+    required_embed_connection(profile_home_from_environment(run.environ), run.environ)
     return product_held_stores(run.environ, run.home, run.registry_directory)
 
 

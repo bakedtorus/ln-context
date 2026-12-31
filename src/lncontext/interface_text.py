@@ -3169,6 +3169,10 @@ _ENGLISH_TEMPLATES: Mapping[str, str] = {
         "WARNING: the embedder is unavailable, so these results "
         "come from word matching (BM25) only."
     ),
+    "notice.lexical_fallback.embedder_auth_failed": (
+        "WARNING: the embedding server did not accept this client's credentials, so these results "
+        "come from word matching (BM25) only. {detail}"
+    ),
     "notice.lexical_fallback.indexing": (
         "WARNING: the search index is still being filled, so nodes "
         "it has not covered yet were found by word matching (BM25) only."

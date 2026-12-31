@@ -90,7 +90,7 @@ def test_an_edited_file_stands_at_the_next_embedding_and_rerank(home: ProfileHom
 def test_a_reranker_without_an_address_names_the_file(home: ProfileHome) -> None:
     _edit(home, {"embed_host": "http://embed:1"}, 1)
     with pytest.raises(RerankerNotConfigured) as absent:
-        reranker_following(home).rerank("q", ["d"])
+        reranker_following(home, {}).rerank("q", ["d"])
     assert str(absent.value) == f"rerank_host is not set in {search_settings_path(home)}"
 
 

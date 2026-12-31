@@ -81,6 +81,28 @@ SEARCH_SETTINGS_HELP: Tuple[Tuple[str, str], ...] = (
         "cannot be reached, and retries once. Unset, you start ollama "
         "yourself; ln-context downloads and starts nothing.",
     ),
+    (
+        "embed_api_key_env, rerank_api_key_env",
+        "name of the environment variable that holds the server's API key. "
+        "The API key itself is refused in the file (embed_api_key, "
+        "rerank_api_key).",
+    ),
+    (
+        "embed_api_key_file, rerank_api_key_file",
+        "absolute path of a file that holds the API key on one line; set "
+        "this or the _env key, not both.",
+    ),
+    (
+        "embed_api_key_header, rerank_api_key_header",
+        "header that carries the API key as it is. Unset, the key goes as "
+        "Authorization: Bearer <key>.",
+    ),
+    (
+        "embed_ca_bundle, rerank_ca_bundle",
+        "absolute path of a PEM file of the CAs that sign the server's https "
+        "certificate, in place of the system's CAs. The check cannot be "
+        "turned off.",
+    ),
 )
 
 
@@ -165,7 +187,9 @@ def usage_text() -> str:
         "  address differs from one machine to the next, so the code does not",
         "  invent one: a value it made up would appear in no configuration",
         "  file and the next reader would have to open the source to learn it.",
-        "  An edited file stands at the next search.",
+        "  An edited file stands at the next search. When a server answers HTTP 401",
+        "  or 403, retrieve_nodes answers without it and the notice says",
+        "  embedder_auth_failed or reranker_auth_failed.",
         "",
         "  The response budgets are not here. They say how this system is",
         "  put together rather than how you want to use it, so they live as",

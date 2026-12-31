@@ -16,6 +16,7 @@ from typing import Callable, Optional
 from lncontextservice.surface.fault_log import FaultLog
 from lncontextservice.surface.service_assembly import ServiceAssembly
 from lncontext.store.store_discovery import StoreResolution, discover_store
+from lncontext.search.endpoint_connection import Endpoint
 from lncontext.search.reranker_client import Reranker
 from lncontextservice.surface.surface_settings import SurfaceSettings
 
@@ -34,7 +35,7 @@ class OpenedStore:
 def open_store(
     resolution: StoreResolution,
     settings: SurfaceSettings,
-    embed_host_of: Callable[[], str],
+    embed_host_of: Callable[[], Endpoint],
     managed_ollama_directory: Optional[str] = None,
     global_asking_policy: Optional[Path] = None,
     global_confrontation_policy: Optional[Path] = None,
@@ -55,7 +56,7 @@ def open_store(
     *global_asking_policy* 는 설계자가 사람에게 올리는 법의 전역 파일 자리다.
     *global_confrontation_policy* 는 초안 대면 정책의 전역 파일 자리다.
     *embed_host_of* 와 *reranker* 는 여는 쪽이 search 구역에서 지은 것이다 — 둘 다 부를 때마다 지금의
-    주소를 묻는다. *reranker* 를 안 주면 retrieve가 리랭커 없이 답하고 경고를 싣는다.
+    연결 명세(주소·API 키·CA 번들)를 묻는다. *reranker* 를 안 주면 retrieve가 리랭커 없이 답하고 경고를 싣는다.
     """
     database_path, cache_path = resolution.opened()
     fault_log = FaultLog.beside(database_path)
@@ -92,7 +93,7 @@ class PendingStore:
     def __init__(
         self,
         settings: SurfaceSettings,
-        embed_host_of: Callable[[], str],
+        embed_host_of: Callable[[], Endpoint],
         absence: str,
         managed_ollama_directory: Optional[str] = None,
         absence_reason: str = "",

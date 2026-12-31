@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from typing import Callable, List, Optional
+from typing import Any, Callable, List, Optional
 
 from lncontext.body.corpus_indexer import (
     FILL_BATCH_CHUNKS,
@@ -43,6 +43,7 @@ from lncontext.body.corpus_indexer import (
 from lncontext.body.searchable_corpus import SearchableCorpus
 from lncontext.search.embedding_cache import EmbeddingCache
 from lncontext.search.embedding_memo import EmbeddingMemo
+from lncontext.search.endpoint_connection import Endpoint, as_connection
 from lncontext.search.managed_embedding_runtime import (
     managed_runtime,
     recovering_embed_transport,
@@ -53,6 +54,7 @@ from lncontext.search.region_embedder import (
     RegionEmbedder,
     ollama_embed_transport,
 )
+from lnportableio.loopback_endpoint import url_without_userinfo
 
 logger = logging.getLogger(__name__)
 
@@ -86,42 +88,56 @@ class HostFollowingEmbedTransport:
     """부를 때마다 임베딩 서버 주소를 다시 묻는 transport — 주소가 바뀌면 그 주소의 transport를
     (관리형 런타임의 회복까지) 다시 짓는다. 그래서 설정 파일을 고친 다음 임베딩이 새 주소로 간다.
 
+    *host_of* 는 주소 하나나 연결 명세(:class:`~lncontext.search.endpoint_connection.EndpointConnection`)를 답하고, 명세의
+    어느 칸이든 바뀌면(API 키·헤더·CA 번들 포함) 다시 짓는다. *transport_of* 는 그 답을 그대로 받는다.
+
     *host_of* 의 거절(주소가 없음·깨진 설정)은 그대로 올라간다 — 앞의 주소로 조용히 잇지 않는다.
     """
 
-    def __init__(self, host_of: Callable[[], str], transport_of: Callable[[str], EmbedTransport]) -> None:
+    def __init__(self, host_of: Callable[[], Endpoint], transport_of: Callable[[Any], EmbedTransport]) -> None:
         self._host_of = host_of
         self._transport_of = transport_of
         self._lock = threading.Lock()
-        self._host: Optional[str] = None
+        self._endpoint: Optional[Endpoint] = None
         self._built: Optional[EmbedTransport] = None
 
     def host(self) -> Optional[str]:
-        """The address the last call used, ``None`` before the first."""
+        """The address the last call used, ``None`` before the first and after one whose transport could not be built."""
         with self._lock:
-            return self._host
+            return None if self._endpoint is None else as_connection(self._endpoint).host
 
     def __call__(self, model: str, texts: List[str]) -> List[List[float]]:
-        host = self._host_of()
+        endpoint = self._host_of()
         with self._lock:
-            if self._built is None or host != self._host:
-                if self._host is not None:
-                    logger.info("embedding server address changed — %s → %s", self._host, host)
-                self._built = self._transport_of(host)
-                self._host = host
+            if self._built is None or endpoint != self._endpoint:
+                if self._endpoint is not None:
+                    self._say_change(as_connection(self._endpoint).host, as_connection(endpoint).host)
+                # 새 명세로 짓지 못하면 앞의 transport로 잇지 않는다 — 다음 호출이 다시 짓는다.
+                self._built, self._endpoint = None, None
+                self._built = self._transport_of(endpoint)
+                self._endpoint = endpoint
             built = self._built
         return built(model, texts)
 
+    @staticmethod
+    def _say_change(before: str, now: str) -> None:
+        if before != now:
+            logger.info("embedding server address changed — %s → %s", url_without_userinfo(before),
+                        url_without_userinfo(now))
+        else:
+            logger.info("embedding server credentials or CA bundle changed — %s", url_without_userinfo(now))
 
-def ollama_transport_of_host(host: str, model: str, managed_ollama_directory: Optional[str]) -> EmbedTransport:
-    """주소 *host* 의 ollama transport 한 벌 — 관리형 런타임 디렉터리가 있으면 닿지 못할 때 그것을 띄우는 회복을 감싼다."""
+
+def ollama_transport_of_host(host: Endpoint, model: str, managed_ollama_directory: Optional[str]) -> EmbedTransport:
+    """주소나 연결 명세 *host* 의 ollama transport 한 벌 — 관리형 런타임 디렉터리가 있으면 닿지 못할 때 그것을 띄우는 회복을 감싼다."""
     transport = ollama_embed_transport(host, EMBED_CONTEXT_WINDOW_TOKENS)
     # 선택 기능의 seam 하나 — 디렉터리가 없으면 종전 그대로다.
-    runtime = managed_runtime(host, model, managed_ollama_directory)
+    address = as_connection(host).host
+    runtime = managed_runtime(address, model, managed_ollama_directory)
     if runtime is not None:
         logger.info(
             "managed embedding runtime enabled — %s (started only when %s "
-            "cannot be reached)", managed_ollama_directory, host,
+            "cannot be reached)", managed_ollama_directory, address,
         )
         transport = recovering_embed_transport(transport, runtime)
     return transport
@@ -129,7 +145,7 @@ def ollama_transport_of_host(host: str, model: str, managed_ollama_directory: Op
 
 def build_ollama_embedder(
     cache_path: str,
-    host_of: Callable[[], str],
+    host_of: Callable[[], Endpoint],
     model: str = MEASURED_MODEL,
     dimension: int = MEASURED_DIMENSION,
     embed_text_format: str = EMBED_TEXT_FORMAT,
@@ -141,7 +157,7 @@ def build_ollama_embedder(
     *cache_path* 는 **프로젝트 층**에 둔다(계승 결정 — 그 프로젝트의 데이터는 그
     프로젝트 경로에).
 
-    ★*host_of* 는 **자리 둘 중 하나**다(캐시와 나란히) — 부를 때마다 지금의 주소를 답하고, 기본값이 없다. 접속처를
+    ★*host_of* 는 **자리 둘 중 하나**다(캐시와 나란히) — 부를 때마다 지금의 주소나 연결 명세를 답하고, 기본값이 없다. 접속처를
     기본 인자로 박아 두면 그 자리는 배선 어디에도 안 적히고, «어디의 ollama를
     쓰는가»가 코드 안에서만 사는 암묵 전제가 된다. 배선이 적을 **기본 문면**은
     설치기의 자리표 표가 나른다(문면과 기본값은 다르다).

@@ -14,7 +14,8 @@ shared reader at every use, and the entry is fetched again at every ask through 
 An entry that is not a mapping, a key the area does not know, a value its check refuses — each stops loudly as
 :class:`~lnsettings.layered_policy.LayeredPolicyError` naming the key and the ``config.yaml`` path; no default stands in.
 
-Module boundary: :mod:`lnsettings` and the search area's declaration; ``hermes_cli.config`` is imported
+Module boundary: :mod:`lnsettings`, the search area's declaration and the connection types it gives; the process
+environment is an argument; ``hermes_cli.config`` is imported
 inside the fetch only, so this module imports without Hermes.
 """
 
@@ -25,10 +26,16 @@ import threading
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional
 
+from lncontext.search.endpoint_connection import EndpointConnection
+from lncontext.search.reranker_client import HostFollowingReranker
 from lncontextservice.search_settings import (
     EMBED_HOST_KEY,
+    REFUSED_SEARCH_KEYS,
     RERANK_HOST_KEY,
     SEARCH_DEFAULTS,
+    checked_embed_connection,
+    embed_connection_of_values,
+    reranker_of_values,
     search_value_refusal,
 )
 from lnsettings.layered_policy import LAYER_GLOBAL, LayeredPolicyError, LayeredValues
@@ -93,7 +100,8 @@ def plugin_settings_area(plugin_key: str, config_path: Path, load: ConfigLoader)
     """The plugin area whose one layer is the entry *plugin_key* of the config *load* answers (at *config_path*)."""
     return SettingsArea(PLUGIN_AREA_NAME, SEARCH_DEFAULTS, search_value_refusal,
                         global_source=MappingLayer(entry_fetch(plugin_key, config_path, load), config_path,
-                                                   entry_label(plugin_key)))
+                                                   entry_label(plugin_key)),
+                        refused_keys=REFUSED_SEARCH_KEYS)
 
 
 _bound: Optional[SettingsArea] = None
@@ -148,9 +156,37 @@ def required_plugin_embed_host() -> str:
     when it names none."""
     host = plugin_embed_host_if_set()
     if host is None:
-        place = plugin_place_text()
-        raise ValueError(f"{EMBED_HOST_KEY} is not set: set {place.replace(' in ', f'.{EMBED_HOST_KEY} in ', 1)}")
+        raise _missing_embed_host()
     return host
+
+
+def _missing_embed_host() -> ValueError:
+    place = plugin_place_text()
+    return ValueError(f"{EMBED_HOST_KEY} is not set: set {place.replace(' in ', f'.{EMBED_HOST_KEY} in ', 1)}")
+
+
+def required_plugin_embed_connection(environ: Mapping[str, str]) -> EndpointConnection:
+    """What opening a store asks: the embedding server's connection the plugin entry gives now — a loud
+    :class:`ValueError` naming the entry's place when it names no address or its API key or CA bundle cannot be used
+    (:func:`~lncontextservice.search_settings.checked_embed_connection`). *environ* is the process environment
+    ``embed_api_key_env`` names a variable of."""
+    connection = checked_embed_connection(plugin_settings_values().values, plugin_place_text(), environ)
+    if connection is None:
+        raise _missing_embed_host()
+    return connection
+
+
+def plugin_embed_connection_reader(environ: Mapping[str, str]) -> Callable[[], EndpointConnection]:
+    """The reader the embedder asks at every call while the store is open (:func:`~lncontextservice.search_settings.
+    embed_connection_of_values`)."""
+    return embed_connection_of_values(lambda: plugin_settings_values().values, plugin_place_text(), environ,
+                                      _missing_embed_host)
+
+
+def plugin_reranker_following(environ: Mapping[str, str]) -> HostFollowingReranker:
+    """The reranker that asks the plugin entry at every rerank (:func:`~lncontextservice.search_settings.
+    reranker_of_values`)."""
+    return reranker_of_values(lambda: plugin_settings_values().values, plugin_place_text(), environ)
 
 
 def plugin_rerank_host_if_set() -> Optional[str]:
@@ -177,13 +213,16 @@ __all__ = [
     "bind_plugin_settings",
     "entry_fetch",
     "entry_label",
+    "plugin_embed_connection_reader",
     "plugin_embed_host_if_set",
     "plugin_key_of",
     "plugin_managed_ollama_directory_if_set",
     "plugin_place_text",
     "plugin_rerank_host_if_set",
+    "plugin_reranker_following",
     "plugin_settings_area",
     "plugin_settings_values",
+    "required_plugin_embed_connection",
     "required_plugin_embed_host",
     "reset_plugin_settings",
 ]

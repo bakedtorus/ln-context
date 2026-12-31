@@ -435,13 +435,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     from lncontextservice.confrontation_policy import global_policy_path as global_confrontation_policy_path
     from lncontextservice.designer_asking_policy import global_policy_path
     from lncontextservice.search_settings import (
-        embed_host_reader,
+        embed_connection_reader,
         managed_ollama_directory_if_set,
-        required_embed_host,
+        required_embed_connection,
         reranker_following,
     )
     from lncontextservice.surface.server_environment import (
         manual_transport_from_environment,
+        process_environment,
         profile_home_from_environment,
         settings_from_environment,
     )
@@ -462,13 +463,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     try:
         # The owner reads what a stdio server reads, from the environment its starter gave it (mcp_server.main).
         profile_home = profile_home_from_environment()
-        required_embed_host(profile_home)
+        environ = process_environment()
+        required_embed_connection(profile_home, environ)
         resolution = StoreResolution.discovered(database.parent, ORIGIN_HERE, str(database.parent))
         opened = open_store(
-            resolution, settings_from_environment(), embed_host_reader(profile_home),
+            resolution, settings_from_environment(), embed_connection_reader(profile_home, environ),
             managed_ollama_directory_if_set(profile_home), global_policy_path(profile_home),
             global_confrontation_policy=global_confrontation_policy_path(profile_home),
-            reranker=reranker_following(profile_home),
+            reranker=reranker_following(profile_home, environ),
         )
         try:
             service = DirectOwnerService(

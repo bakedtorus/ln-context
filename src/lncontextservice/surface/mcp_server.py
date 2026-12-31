@@ -63,6 +63,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence, TextIO, Tuple
 
 from lnportableio.file_lock import reconfigure_stdio_utf8
+from lncontext.search.endpoint_connection import Endpoint
 from lncontext.body.notice import Notice
 from lncontext.body.request_form import RequestReplayed
 from lncontext.body.request_outcome import RequestEvidenceError
@@ -97,9 +98,9 @@ from lncontextservice.surface.server_environment import (
     usage_text,
 )
 from lncontextservice.search_settings import (
-    embed_host_reader,
+    embed_connection_reader,
     managed_ollama_directory_if_set,
-    required_embed_host,
+    required_embed_connection,
     reranker_following,
 )
 from lncontextservice.surface.hook_wiring_check import HookWiringCheck, client_name_of, host_of, with_warning
@@ -1214,11 +1215,11 @@ def main(
     # 접속처도 같은 자리에서 읽는다(배선이 말했는가만 본다 — 닿는가는 부르는
     # 자리가 실패의 번역으로 답한다).
     settings = settings_from_environment()
-    # 검색의 주소 셋은 프로필 홈의 search 구역에서 읽는다 — 없는 embed_host는 기동에서 크게 멈춘다.
+    # 검색 설정은 프로필 홈의 search 구역에서 읽는다 — 없는 embed_host와 쓸 수 없는 API 키·CA 번들은 기동에서 크게 멈춘다.
     search_home = profile_home_from_environment()
-    required_embed_host(search_home)
-    embed_host_of = embed_host_reader(search_home)
-    reranker = reranker_following(search_home)
+    required_embed_connection(search_home, process_environment())
+    embed_host_of = embed_connection_reader(search_home, process_environment())
+    reranker = reranker_following(search_home, process_environment())
     managed_ollama_directory = managed_ollama_directory_if_set(search_home)
     manual_transport = manual_transport_from_environment()
     # 설계자가 사람에게 올리는 법의 전역 층은 이 프로세스의 프로필 홈에 있다.
@@ -1252,7 +1253,7 @@ def main(
         pending.stop()
 
 
-def _pending_store(kind: type, resolution: Any, settings: Any, embed_host_of: Callable[[], str],
+def _pending_store(kind: type, resolution: Any, settings: Any, embed_host_of: Callable[[], Endpoint],
                    managed_ollama_directory: Optional[str], global_asking_policy: Optional[Path],
                    global_confrontation_policy: Optional[Path], reranker: Any) -> PendingStore:
     """The absent store of either opening — one place hands the policy places on."""

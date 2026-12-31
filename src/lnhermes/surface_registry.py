@@ -35,9 +35,10 @@ v0.2 의 ``_ServiceRegistry`` 를 그대로 이식한 자리다. 그쪽의 문�
 진다(MCP 서버 엔트리가 악수 마감 앞에서 켜는 것과 **같은 이유·같은 꼴**). 색인이
 살아 남은 뒤의 기동은 대조뿐이라 짧다.
 
-★**검색의 주소 셋은 Hermes 플러그인 구역에서 읽는다** — config.yaml의
-``plugins.entries.<플러그인 키>`` 항목이고, :mod:`~lnhermes.plugin_settings` 가 그 읽기를 진다. 프로세스 env는 읽지
-않는다. embed_host가 없으면 첫 조립이 서는 순간 :class:`ValueError` 로 멈추고, 그 문면은 항목의 자리와 경로를
+★**검색 설정은 Hermes 플러그인 구역에서 읽는다** — config.yaml의
+``plugins.entries.<플러그인 키>`` 항목이고, :mod:`~lnhermes.plugin_settings` 가 그 읽기를 진다. 프로세스 env는
+``*_api_key_env`` 가 이름한 변수의 값으로만 쓰이고, :func:`~lncontextservice.surface.server_environment.
+process_environment` 가 준 것을 넘긴다. embed_host가 없거나 API 키·CA 번들을 쓸 수 없으면 첫 조립이 서는 순간 :class:`ValueError` 로 멈추고, 그 문면은 항목의 자리와 경로를
 말하며 도구 응답의 오류로 나간다 — **턴은 산다**(:mod:`~lnhermes.surface_doors`).
 """
 
@@ -48,12 +49,13 @@ import threading
 from dataclasses import dataclass, field
 from typing import Callable, Dict, Optional, Tuple
 
-from lncontext.search.reranker_client import HostFollowingReranker
+from lncontext.search.endpoint_connection import EndpointConnection
 from lnhermes import plugin_settings
 from lncontextservice.surface.delivered_bodies import DeliveredBodies, SuspendedEpochs
 from lncontextservice.surface.fault_log import FaultLog
 from lncontextservice.surface.hermes_call_attribution import HermesDoorAttribution
 from lncontextservice.surface.mcp_server import McpServer, build_conversation_server
+from lncontextservice.surface.server_environment import process_environment
 from lncontextservice.surface.service_assembly import ServiceAssembly
 from lncontextservice.surface.session_state import SessionKey, SessionStateFile
 from lncontextservice.surface.session_writes import SessionDoorWrites
@@ -85,24 +87,29 @@ def embed_host() -> str:
     return plugin_settings.required_plugin_embed_host()
 
 
+def embed_connection() -> EndpointConnection:
+    """저장소를 여는 자리의 검증 — 플러그인 항목의 지금 연결 명세, **주소가 없거나 API 키·CA 번들을 쓸 수 없으면 크게
+    실패한다**. 연 뒤의 임베더는 :func:`~lnhermes.plugin_settings.plugin_embed_connection_reader` 로 읽는다."""
+    return plugin_settings.required_plugin_embed_connection(process_environment())
+
+
 def open_surface(store: SessionStore) -> ServiceAssembly:
     """저장소 하나 → 표면 조립 한 벌(기본 손 · 시험은 이 자리를 갈아 끼운다).
 
-    검색의 주소 셋은 Hermes 플러그인 구역에서 읽는다 — 임베더와 리랭커는 부를 때마다 그 항목을
-    다시 물으므로 config.yaml을 고치면 다음 검색이 새 주소를 쓴다. 저장소를 여는 자리는 embed_host가 없으면 크게
-    멈춘다.
+    검색 설정은 Hermes 플러그인 구역에서 읽는다 — 임베더와 리랭커는 부를 때마다 그 항목을
+    다시 물으므로 config.yaml을 고치면 다음 검색이 새 주소를 쓴다. 저장소를 여는 자리는 embed_host가 없거나 API 키·CA
+    번들을 쓸 수 없으면 크게 멈춘다. 연 뒤에 쓸 수 없게 되면 검색이 낱말로 답하고 고지한다.
     """
     database_path, cache_path = store.paths()
-    embed_host()
+    embed_connection()
     return ServiceAssembly.open(
         database_path=database_path,
         cache_path=cache_path,
         settings=surface_settings(),
-        embed_host_of=embed_host,
+        embed_host_of=plugin_settings.plugin_embed_connection_reader(process_environment()),
         background_fill=True,
         managed_ollama_directory=plugin_settings.plugin_managed_ollama_directory_if_set(),
-        reranker=HostFollowingReranker(plugin_settings.plugin_rerank_host_if_set,
-                                       f"rerank_host is not set in {plugin_settings.plugin_place_text()}"),
+        reranker=plugin_settings.plugin_reranker_following(process_environment()),
     )
 
 
@@ -256,6 +263,7 @@ __all__ = [
     "REGISTRY",
     "SurfaceBuilder",
     "SurfaceRegistry",
+    "embed_connection",
     "embed_host",
     "open_surface",
     "surface_settings",

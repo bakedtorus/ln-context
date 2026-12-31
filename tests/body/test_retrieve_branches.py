@@ -8,13 +8,15 @@ from read_stage import ReadStage
 from write_stage import CONCEPT
 
 from lncontext.body.confrontation import LEXICAL_GROUND, RetrieveCounts
-from lncontext.body.corpus_reading import EMBEDDER_DOWN, INDEXING
+from lncontext.body.corpus_reading import EMBEDDER_AUTH_FAILED, EMBEDDER_DOWN, INDEXING
 from lncontext.interface_text import (
     NOTICE_LEXICAL_FALLBACK,
     NOTICE_RERANKER_UNAVAILABLE,
     text,
 )
-from lncontext.search.reranker_client import Reranker, RerankerUnreachable
+from lncontext.search.region_embedder import EmbeddingAuthError
+from lncontext.search.reranker_client import Reranker, RerankerAuthError, RerankerUnreachable
+from lncontextservice.search_settings import SEARCH_DEFAULTS, reranker_of_values
 
 
 class _Scripted:
@@ -76,6 +78,32 @@ def test_an_unreachable_reranker_answers_in_candidate_order_with_a_leading_warni
 
 def test_a_wrong_answer_from_the_reranker_answers_in_candidate_order_with_a_leading_warning() -> None:
     _unavailable(Reranker(lambda query, documents: [1.0], "scripted"), "reranker_fault")
+
+
+def test_a_reranker_that_refuses_the_key_has_its_own_reason_and_says_where_to_look() -> None:
+    cause = "the reranker at http://h refused the API key (HTTP 401). Check rerank_api_key_env in /x/search_settings.json."
+
+    def refuse(query: str, documents: Sequence[str]) -> List[float]:
+        raise RerankerAuthError(cause)
+    stage = _stage(Reranker(refuse, "http://h"))
+    report = stage.recall.build("검색 본문", stage.budget(), card_total=0,
+                                counts=RetrieveCounts(output=2, candidates=5, cosine_floor=-1.0))
+    first = report.reading.notices[0]
+    assert first.kind == NOTICE_RERANKER_UNAVAILABLE and first.values["reason_tag"] == "reranker_auth_failed"
+    assert first.values["notice_text"].endswith(cause)
+    assert len(report.reading.hits) == 2 and report.boundary()["reranked_flag"] is False
+
+
+def test_the_reranker_notice_does_not_repeat_a_key_put_where_a_variable_name_goes() -> None:
+    mistaken = "sk_live_abc123DEF"
+    values = {**SEARCH_DEFAULTS, "rerank_host": "http://h", "rerank_api_key_env": mistaken}
+    stage = _stage(reranker_of_values(lambda: values, "/x/search_settings.json", {}))
+    report = stage.recall.build("검색 본문", stage.budget(), card_total=0,
+                                counts=RetrieveCounts(output=2, candidates=5, cosine_floor=-1.0))
+    first = report.reading.notices[0]
+    assert first.values["reason_tag"] == "reranker_auth_failed"
+    assert "rerank_api_key_env in /x/search_settings.json" in first.values["notice_text"]
+    assert mistaken not in str([one.values for one in report.reading.notices]) and len(report.reading.hits) == 2
 
 
 def test_fewer_candidates_than_output_return_what_there_is() -> None:
@@ -146,3 +174,22 @@ def test_the_draft_confrontation_answers_bm25_when_the_embedder_is_down() -> Non
     seen = stage.confrontation.search("검색 컨셉", "검색 본문", CONCEPT, None)
     assert seen.hits and all(hit.similarity_ground == LEXICAL_GROUND for hit in seen.hits)
     assert seen.notices[0].kind == NOTICE_LEXICAL_FALLBACK
+
+
+def test_an_embedder_that_refuses_the_key_answers_words_with_its_own_reason_in_both_searches(monkeypatch) -> None:  # noqa: ANN001
+    cause = "the embedding server at http://h refused the API key (HTTP 403). Check embed_api_key_env in /x/s.json."
+    stage = _stage(None)
+
+    def refuse(texts: List[str]) -> List[List[float]]:
+        raise EmbeddingAuthError(cause)
+    monkeypatch.setattr(stage.embedder, "embed", refuse)
+    report = stage.recall.build("검색 본문", stage.budget(), card_total=0,
+                                counts=RetrieveCounts(output=2, candidates=5, cosine_floor=-1.0))
+    drafted = stage.confrontation.search("검색 컨셉", "검색 본문", CONCEPT, None)
+    assert report.degradation() == drafted.boundary["degradation"] == EMBEDDER_AUTH_FAILED
+    for hits, notice in ((report.reading.hits, report.reading.notices[0]), (drafted.hits, drafted.notices[0])):
+        assert hits and all(hit.similarity_ground == LEXICAL_GROUND for hit in hits)
+        assert notice.kind == NOTICE_LEXICAL_FALLBACK
+        assert notice.values == {
+            "reason_tag": EMBEDDER_AUTH_FAILED, "severity_tag": "warning",
+            "notice_text": text("notice.lexical_fallback.embedder_auth_failed", detail=cause)}

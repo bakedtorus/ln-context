@@ -24,6 +24,30 @@ Optional: retrieve_nodes reranks its candidates with a reranker (vLLM /classify)
 Without it retrieve_nodes answers in candidate order and says so with the reranker_unavailable
 notice (reason reranker_not_configured).
 
+Optional: a remote server behind https or an API key. The protocols stay ollama /api/embed and vLLM
+/classify; each server has four keys, with the prefix embed_ or rerank_:
+  embed_api_key_env      name of the environment variable that holds the API key
+  embed_api_key_file     absolute path of a file that holds the API key on one line
+  embed_api_key_header   header that carries the key as it is (without it the key goes as
+                         Authorization: Bearer <key>)
+  embed_ca_bundle        absolute path of a PEM file of the CAs that sign the server's https
+                         certificate; it takes the place of the system's CAs
+  rerank_api_key_env, rerank_api_key_file, rerank_api_key_header, rerank_ca_bundle
+                         the same for the reranker
+Set _env or _file, not both. The API key itself is refused in the file (embed_api_key,
+rerank_api_key), and the certificate check cannot be turned off. Use https for an address outside
+this machine: over http the key travels unencrypted. A variable must be set in the environment that
+starts the agent; the first session on a store starts the store's owner process, which keeps that
+environment. A key file is read at every search, so a renewed key stands without a restart. A
+renewed CA bundle at the same path is read when the store's owner process starts again.
+  When a server answers HTTP 401 or 403, retrieve_nodes answers without it: the lexical_fallback
+  notice gives the reason embedder_auth_failed, the reranker_unavailable notice the reason
+  reranker_auth_failed, and each names the address, the file and the keys to check. A rerank key
+  that cannot be read gives reranker_auth_failed too. Without a usable embed key and CA bundle the
+  server does not start and names what is missing; when they become unusable while it runs, search
+  answers by words (embedder_auth_failed for the key, embedder_down for the bundle) until they are
+  repaired.
+
 Optional: let the server start an ollama you installed: set managed_ollama_directory to the
 directory holding the ollama executable and models/. embed_host must then be
 http://127.0.0.1:<port>. The server starts that ollama the first time the address does not

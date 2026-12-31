@@ -25,3 +25,13 @@ def test_every_file_beside_the_modules_is_in_the_package_data() -> None:
              and not any(part.endswith((".egg-info", "__pycache__")) or part.startswith(".") for part in path.parts[len(SRC.parts):])]
     assert files
     assert [str(path) for path in files if not _named(path, table)] == []
+
+
+def test_the_source_distribution_carries_every_test_fixture() -> None:
+    """A source distribution runs its tests: MANIFEST.in names the kind of every file under ``tests/fixtures``."""
+    lines = [line.split() for line in (ROOT / "MANIFEST.in").read_text(encoding="utf-8").splitlines()]
+    patterns = [pattern for line in lines if line[:2] == ["recursive-include", "tests"] for pattern in line[2:]]
+    files = [path for path in (ROOT / "tests" / "fixtures").rglob("*")
+             if path.is_file() and path.suffix not in _MADE and path.name != ".DS_Store"]
+    assert any(path.suffix == ".pem" for path in files)
+    assert [str(path) for path in files if not any(fnmatch.fnmatch(path.name, one) for one in patterns)] == []

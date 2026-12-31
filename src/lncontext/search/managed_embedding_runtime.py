@@ -347,7 +347,8 @@ def recovering_embed_transport(
 ) -> EmbedTransport:
     """닿지 못한 첫 실패에서만 회복하고 같은 요청을 **한 번** 다시 보내는 수송.
 
-    모델 부재는 회복 대상이 아니라 그대로 올라간다. 회복이 실패하면 원래 문면과
+    모델 부재와 인증 거절(:class:`~lncontext.search.region_embedder.EmbeddingAuthError`)은 서버가 답한 것이라 회복
+    대상이 아니고 그대로 올라간다. 회복이 실패하면 원래 문면과
     회복 실패 문면을 함께 실어 올린다 — 둘 중 하나만 남기면 «왜 안 붙나»의 절반이
     가라앉는다.
     """

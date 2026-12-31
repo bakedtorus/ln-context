@@ -25,7 +25,16 @@ import urllib.error
 import urllib.request
 from typing import Callable, List, cast
 
-from lnportableio.loopback_endpoint import open_url_bypassing_proxy_if_loopback
+from lncontext.search.endpoint_connection import (
+    REFUSED_CREDENTIALS_STATUSES,
+    Endpoint,
+    EndpointConnection,
+    as_connection,
+    open_authenticated,
+    refused_credentials_text,
+    tls_context_of,
+    untrusted_certificate_hint,
+)
 
 # (model, texts) -> one raw vector per text. The model I/O seam (injected).
 EmbedTransport = Callable[[str, List[str]], List[List[float]]]
@@ -40,6 +49,14 @@ class EmbeddingUnreachableError(EmbeddingError):
 
     갈라 두는 이유는 관리형 런타임이 이 갈래에서만 기동을 시도하기
     때문이다 — 서버가 답했는데 모델이 없는 자리에 서버를 또 띄우면 안 된다.
+    """
+
+
+class EmbeddingAuthError(EmbeddingError):
+    """임베더의 인증이 서지 않았다 — 서버가 HTTP 401·403으로 거절했거나, 실행 중에 설정이 API 키를 내지 못했다.
+
+    :class:`EmbeddingUnreachableError` 가 아니므로 관리형 런타임은 이 갈래에서 서버를 띄우지 않는다. 글은 접속처·상태
+    코드·설정 자리와 점검할 키를 말하고, API 키의 값은 싣지 않는다.
     """
 
 
@@ -105,7 +122,7 @@ def model_pull_command(model: str) -> str:
 
 
 def ollama_embed_transport(
-    host: str, context_window_tokens: int, timeout: float = 120.0
+    host: Endpoint, context_window_tokens: int, timeout: float = 120.0
 ) -> EmbedTransport:
     """Production transport: ollama ``/api/embed`` over HTTP.
 
@@ -131,11 +148,20 @@ def ollama_embed_transport(
     opener로 보내, 환경의 ``http_proxy`` 가 «이 기계»로 갈 요청을 기계 밖으로
     싣지 못하게 한다. 그 밖의 접속처는 기본 opener대로 환경의 프록시를 따른다.
     고른 길은 그 잎의 debug 로그로 남는다.
+
+    ★*host* 는 주소 하나이거나 연결 명세(:class:`~lncontext.search.endpoint_connection.EndpointConnection`)다. 명세의
+    API 키는 요청마다 인증 헤더로 실리고, CA 번들은 여기서 한 번 TLS 컨텍스트가 된다 — 쓸 수 없는 번들은 그 파일과
+    설정 키를 말하는 :class:`EmbeddingError` 라 검색이 낱말로 답한다. HTTP 401·403은 :class:`EmbeddingAuthError` 로 갈린다.
     """
     if isinstance(context_window_tokens, bool) or not isinstance(context_window_tokens, int) \
             or context_window_tokens < 1:
         raise ValueError(f"context_window_tokens must be a positive integer, got {context_window_tokens!r}")
-    base = host.rstrip("/")
+    connection = as_connection(host)
+    base = connection.host.rstrip("/")
+    try:
+        ssl_context = tls_context_of(connection, "embed")
+    except ValueError as refused:
+        raise EmbeddingError(str(refused)) from refused
     options = {"num_ctx": context_window_tokens, "num_batch": context_window_tokens}
 
     def transport(model: str, texts: List[str]) -> List[List[float]]:
@@ -148,9 +174,12 @@ def ollama_embed_transport(
             headers={"Content-Type": "application/json"},
         )
         try:
-            with open_url_bypassing_proxy_if_loopback(request, timeout=timeout) as resp:
+            with open_authenticated(request, connection, timeout, ssl_context) as resp:
                 body = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as answered:
+            if answered.code in REFUSED_CREDENTIALS_STATUSES:
+                raise EmbeddingAuthError(refused_credentials_text(
+                    "the embedding server", base, answered.code, connection, "embed")) from answered
             if answered.code != _MODEL_ABSENT_STATUS:
                 raise
             raise EmbeddingError(
@@ -158,26 +187,27 @@ def ollama_embed_transport(
             ) from answered
         except urllib.error.URLError as unreachable:
             raise EmbeddingUnreachableError(
-                _unreachable_text(base, unreachable.reason)
+                _unreachable_text(connection, base, unreachable.reason)
             ) from unreachable
         except TimeoutError as expired:
             # 읽는 중의 시간 초과는 URLError를 안 거쳐 그대로 온다(연결 중의
             # 초과만 그쪽으로 감싸인다) — 같은 병이라 같은 문면으로 답한다.
             raise EmbeddingUnreachableError(
-                _unreachable_text(base, expired)
+                _unreachable_text(connection, base, expired)
             ) from expired
         return _embeddings_of(body)
 
     return transport
 
 
-def _unreachable_text(base: str, reason: object) -> str:
+def _unreachable_text(connection: EndpointConnection, base: str, reason: object) -> str:
     """못 닿음의 문면 — 실제 접속처를 싣는다(어디를 두드렸나가 곧 처방이다)."""
     return (
         f"could not reach the embedding server — {base} (reason: "
         f"{reason}). Check that ollama is serving there (\"ollama serve\"). "
         "The address comes from the wiring settings, so fix the wiring if "
         "it should be somewhere else."
+        + untrusted_certificate_hint(reason, connection, "embed")
     )
 
 

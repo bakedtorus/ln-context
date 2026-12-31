@@ -44,9 +44,10 @@ Hermes
   given the session's working directory, while the plugin's tools find each session's store from
   that session's own working directory. Register two things in the Hermes configuration: the
   plugin checkout as a plugin path, and <checkout>/src/lncontext/skills read-only in
-  skills.external_dirs. The plugin reads embed_host (and the optional rerank_host and
-  managed_ollama_directory) from its own entry, plugins.entries.<plugin key> in that Hermes
-  config.yaml; it reads no environment variable. There is no store path setting, because one
+  skills.external_dirs. The plugin reads embed_host (and the optional search keys, see
+  python -m lninstaller help embedding) from its own entry, plugins.entries.<plugin key> in that
+  Hermes config.yaml; the only environment variables it reads are those embed_api_key_env and
+  rerank_api_key_env name. There is no store path setting, because one
   gateway serves many sessions and a pinned store would fold them all into one.
 
 Where it has been run

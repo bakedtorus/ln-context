@@ -23,7 +23,7 @@ Module boundary: the standard library and :mod:`lnsettings.layered_policy` only.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, Mapping, Optional, Tuple, Union
 
@@ -71,6 +71,8 @@ class SettingsArea:
     global_source: Optional[LayerSource] = None
     local_source: Optional[LayerSource] = None
     max_bytes: int = MAX_POLICY_BYTES
+    # Keys the area does not take, each with the reason a layer naming it is refused with (what to write instead).
+    refused_keys: Mapping[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not self.area_name:
@@ -99,15 +101,26 @@ class SettingsArea:
                                       self.layers()))
 
 
+def _stop_at_refused_keys(area: SettingsArea, layer: str, path: Path, read: Mapping[str, Any],
+                          label: Optional[str]) -> None:
+    """Stop when *read* names a key of :attr:`SettingsArea.refused_keys`, with the key's own reason and never its value."""
+    reasons = [area.refused_keys[key] for key in sorted(area.refused_keys) if key in read]
+    if reasons:
+        raise LayeredPolicyError(layer, path, "; ".join(reasons), label)
+
+
 def read_source(area: SettingsArea, layer: str, source: LayerSource) -> Dict[str, Any]:
     """The values of one layer of *area* — refused loudly when they cannot stand."""
     if isinstance(source, FileLayer):
-        return read_layer(layer, source.path, area.known(), area.max_bytes)
+        read = read_layer(layer, source.path, area.known() | frozenset(area.refused_keys), area.max_bytes)
+        _stop_at_refused_keys(area, layer, source.path, read, None)
+        return read
     handed = source.fetch()
     if handed is None:
         return {}
     if not isinstance(handed, Mapping):
         raise LayeredPolicyError(layer, source.path, f"not a mapping ({type(handed).__name__})", source.label)
+    _stop_at_refused_keys(area, layer, source.path, handed, source.label)
     unknown = sorted(set(handed) - area.known())
     if unknown:
         raise LayeredPolicyError(layer, source.path, f"unknown fields {unknown}", source.label)

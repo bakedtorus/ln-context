@@ -18,8 +18,8 @@ corpus_reading.CorpusReading` — 계수 다섯·강등 라벨·경계의 진술
 진술을 함께 말해야 한다 — recall이 0건인 항목이 계층구조에 서 있는 것은 모순이
 아니라 분업이기 때문이다.
 
-★**강등은 색인 몫의 말이다**: ``unindexed``/``indexing``/``embedder_down``
-셋은 축어 창구가 답한 사실을 부정하지 않는다 — «검색이 죽었다»가 아니라 «벡터
+★**강등은 색인 몫의 말이다**: ``unindexed``/``indexing``/``embedder_down``/``embedder_auth_failed``
+넷은 축어 창구가 답한 사실을 부정하지 않는다 — «검색이 죽었다»가 아니라 «벡터
 몫이 이만큼만 돌았다»이다.
 """
 

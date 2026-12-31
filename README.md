@@ -79,6 +79,32 @@ The addresses stand in `search_settings.json` in the profile home; the machine-w
 
 `rerank_host` is optional: a vLLM `/classify` endpoint that orders the candidates. The file is read at every search, so an edit needs no restart. If you name an address outside this machine, the text of your nodes is sent there.
 
+### Remote servers with HTTPS and an API key
+
+An Ollama or vLLM server behind a gateway can ask for an API key and use a certificate of a private CA. Each server has four optional keys, with the prefix `embed_` or `rerank_`:
+
+```json
+{
+  "embed_host": "https://embed.example.com",
+  "embed_api_key_env": "EMBED_API_KEY",
+  "embed_ca_bundle": "/etc/ssl/private-ca.pem",
+  "rerank_host": "https://rerank.example.com",
+  "rerank_api_key_file": "/run/secrets/rerank_api_key",
+  "rerank_api_key_header": "X-API-Key"
+}
+```
+
+| Key | What |
+|---|---|
+| `embed_api_key_env`, `rerank_api_key_env` | name of the environment variable that holds the API key |
+| `embed_api_key_file`, `rerank_api_key_file` | absolute path of a file that holds the API key on one line |
+| `embed_api_key_header`, `rerank_api_key_header` | header that carries the key as it is; without it the key goes as `Authorization: Bearer <key>` |
+| `embed_ca_bundle`, `rerank_ca_bundle` | absolute path of a PEM file of the CAs that sign the server's certificate, in place of the system's CAs |
+
+Set `_env` or `_file` for a server, not both. The API key itself does not go into this file: `embed_api_key` and `rerank_api_key` are refused. The certificate check cannot be turned off. Use `https` for a remote address, because over `http` the key travels unencrypted. A renewed key file stands at the next search, but when only the content of a CA bundle changes at the same path, the store's owner process has to start again to read it.
+
+When a server answers HTTP 401 or 403, `retrieve_nodes` still answers: by words with the reason `embedder_auth_failed`, or in candidate order with the reason `reranker_auth_failed`. The notice names the address, the settings file and the keys to check. Hermes takes the same keys in its plugin entry. `python -m lninstaller help embedding` has the details.
+
 ## Where things live
 
 | Place | What |

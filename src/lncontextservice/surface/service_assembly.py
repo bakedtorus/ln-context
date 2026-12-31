@@ -142,6 +142,7 @@ from lncontextservice.surface.stage_name_doors import StageNameDoors
 from lncontextservice.surface.stage_names import StageNames
 from lncontextservice.surface.upstream_report import UpstreamReports
 from lncontextservice.surface.work_chain import WorkChains
+from lncontext.search.endpoint_connection import Endpoint
 from lncontext.search.reranker_client import Reranker
 from lncontextservice.confrontation_policy import ConfrontationPolicy
 from lncontextservice.body_limit_policy import read_body_max_chars
@@ -428,7 +429,7 @@ class ServiceAssembly:
         cache_path: str,
         settings: SurfaceSettings,
         embedder: Optional[TextEmbedder] = None,
-        embed_host_of: Optional[Callable[[], str]] = None,
+        embed_host_of: Optional[Callable[[], Endpoint]] = None,
         initial_definition: Optional[StageDefinition] = None,
         clock: Callable[[], float] = time.time,
         citation_cap: int = _NARROWEST_CITATION_CAP,
@@ -444,7 +445,7 @@ class ServiceAssembly:
         *embedder* 를 주면 실 HTTP를 안 탄다(시험의 주입점). 안 주면
         :func:`build_ollama_embedder` 가 **조립만** 한다 — 첫 임베딩까지
         네트워크를 건드리지 않는다. 그때는 *embed_host_of* 가 있어야 한다(부를
-        때마다 search 구역의 지금 주소를 답한다 · 설계 · 없으면 loud) — 기본값을
+        때마다 search 구역의 지금 주소나 연결 명세를 답한다 · 설계 · 없으면 loud) — 기본값을
         지어내면 그 주소가 설정 어디에도 안 적힌 채 코드 안에서만 산다.
 
         *background_fill* 이 참이면 화해가 **배경 스레드**로 간다(§모듈 «화해에는
@@ -957,7 +958,7 @@ class ServiceAssembly:
     @staticmethod
     def _ollama_embedder(
         cache_path: str,
-        embed_host_of: Optional[Callable[[], str]],
+        embed_host_of: Optional[Callable[[], Endpoint]],
         managed_ollama_directory: Optional[str] = None,
     ) -> TextEmbedder:
         """실 임베더 한 벌 — **접속처가 없으면 설 길이 없다**.
