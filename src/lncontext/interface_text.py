@@ -3975,7 +3975,7 @@ _ENGLISH_TEMPLATES: Mapping[str, str] = {
         ' Rebuild the plan with tool plan_recovery_merge and arguments; the budget and the decisions survive the rebuild.'
     ),
     "refusal_case.store_absent": (
-        'This server has no store to answer from, and none stands where it looked (reason_tag store_absent; absence_tag says why).'
+        'This server has no store to answer from, and none stands where it looked (reason_tag store_absent; absence_tag says why, and detail, when present, where).'
         ' Run remedy_command to set the project\'s store up, then call again.'
     ),
     "refusal_case.store_absent_needs_a_look": (

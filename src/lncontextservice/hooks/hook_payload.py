@@ -18,6 +18,8 @@ Claude Code는 훅마다 최상위 객체 하나를 stdin에 흘린다. 칸의 �
 | ``trigger`` | PreCompact | ``manual``·``auto`` |
 | ``agent_id`` | 하위 에이전트 안의 도구·Stop·SubagentStart·SubagentStop | 하위 에이전트 식별(``session_id`` 는 부모의 것) |
 | ``agent_type`` | SubagentStart·SubagentStop 등 | 하위 에이전트 종류 — 관측만(내부 에이전트면 빈 문자열) |
+| ``workspace_paths`` | Antigravity 전부 | 대화가 연 폴더들 — ``cwd`` 가 비었을 때 저장소를 찾는 자리 |
+| ``root_session_id`` | Antigravity 전부 | 이 대화를 시작한 맨 위 대화의 식별자 |
 
 ★**타입을 믿지 않는다**: 이 JSON은 우리가 만든 것이 아니라 남이 준 것이라, 칸이
 없거나 다른 타입으로 올 수 있다. 조회는 전부 «없으면 빈 것»으로 답하고 **예외를
@@ -59,6 +61,9 @@ FIELD_AGENT = "agent_id"
 # 하위 에이전트의 종류 — 관측만 한다. Claude Code 데스크톱·/compact 는 시작
 # 없이 오는 내부 에이전트의 SubagentStop 에 빈 문자열로 싣는다.
 FIELD_AGENT_TYPE = "agent_type"
+# Antigravity 의 다중 폴더 대화 — 호스트의 ``workspacePaths``·``rootConversationId`` 를 엔트리가 이 이름으로 옮긴다.
+FIELD_WORKSPACE_PATHS = "workspace_paths"
+FIELD_ROOT_SESSION = "root_session_id"
 
 
 class HookPayload:
@@ -129,6 +134,16 @@ class HookPayload:
 
     def session(self) -> str:
         return self.text(FIELD_SESSION)
+
+    def workspace_paths(self) -> tuple[str, ...]:
+        """대화가 연 폴더들 — 목록이 아니면 비고, 문자열이 아니거나 빈 원소는 거른다."""
+        value = self._fields.get(FIELD_WORKSPACE_PATHS)
+        if not isinstance(value, (list, tuple)):
+            return ()
+        return tuple(path.strip() for path in value if isinstance(path, str) and path.strip())
+
+    def root_session(self) -> str:
+        return self.text(FIELD_ROOT_SESSION)
 
     def turn(self) -> str:
         return self.text(FIELD_TURN)

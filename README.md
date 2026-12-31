@@ -57,10 +57,16 @@ $ python -m lninstaller --rewire
 |---|---|---|
 | **Claude Code** | MCP server in `~/.claude.json`, hooks in `~/.claude/settings.json` | open a new session; `/mcp` shows the server |
 | **Codex** | MCP server in `~/.codex/config.toml`, hooks in `~/.codex/hooks.json` | approve the hooks once with `/hooks` |
-| **Antigravity CLI** | `~/.gemini/config/mcp_config.json` and `hooks.json` | start a new conversation |
+| **Antigravity** (app, CLI, IDE) | `~/.gemini/config/mcp_config.json` and `hooks.json`, shared by all three | start a new conversation; restart the app or the IDE first if it was open |
 | **Hermes** | directory plugin (a checkout of this repository) | see below |
 
 Start each agent once before the machine-wide command, so that its configuration files exist. The hooks give a new session the map of open work, put related nodes beside your message, keep track of which session wrote what, and remind the agent to record. They never write a node themselves.
+
+**Antigravity** can open several folders in one conversation, and its app runs one MCP server for all conversations. The hooks tell that server which folders a conversation has, so each conversation reaches its own project's store:
+
+- The conversation's working directory comes first. If it has a store, that store is used.
+- Without one, the workspace folders are looked up. If they lead to one store, it is used; worktrees of one project count as one.
+- If they lead to several stores, ln(context) picks none and refuses with the list of folders. Open the main project's folder as the working directory, or give each project its own conversation. From there, the reading tools read the other project with the `project_text` argument.
 
 **Hermes** attaches as a plugin, because a Hermes MCP connection is not told the session's working directory. Put a checkout at `$HERMES_HOME/plugins/ln_context`, enable `ln_context`, and add the read-only skills directory `<checkout>/src/lncontext/skills` to `skills.external_dirs`. Set `embed_host` under `plugins.entries.ln_context` in Hermes' `config.yaml`.
 

@@ -32,6 +32,8 @@ logger = logging.getLogger(__name__)
 
 # 훅 하나가 하는 일 — 자리와 payload를 받아 «무엇을 했나»를 답한다(시험 seam).
 HookHandler = Callable[[HookSite, HookPayload, HookJournal], bool]
+# payload 로 자리를 정하는 일 — ``cwd`` 하나로 못 정하는 호스트의 엔트리가 제 것을 준다.
+SiteResolver = Callable[[HookPayload, HookJournal], Optional[HookSite]]
 
 
 def run_hook(
@@ -40,13 +42,15 @@ def run_hook(
     namespace: str = "",
     parse_payload: Callable[[str], HookPayload] = HookPayload.parse,
     use_process_cwd: bool = True,
+    resolve_site: Optional[SiteResolver] = None,
 ) -> int:
     """stdin → payload → 자리 → *handle*. **언제나 0을 돌려준다.**
 
     *raw* 를 주면 stdin을 안 읽는다(시험의 주입점). 안 주면 stdin 전량을 읽는데,
     읽기 자체가 실패해도(파이프가 닫힌 자리) 그 실패는 여기서 끝난다.
     *namespace* 는 이 엔트리가 서는 호스트의 이름(``claude``·``codex``)이다 —
-    세션 키의 반쪽이라 엔트리가 스스로 말한다.
+    세션 키의 반쪽이라 엔트리가 스스로 말한다. *resolve_site* 를 주면 자리는 그것이 정하고(*use_process_cwd* 는 쓰지
+    않는다), 안 주면 payload 의 ``cwd`` 에서 찾는다.
     """
     journal = HookJournal.beside(None, name)
     if raw is None:
@@ -72,7 +76,9 @@ def run_hook(
         return 0
     try:
         site = None
-        if payload.cwd() or use_process_cwd:
+        if resolve_site is not None:
+            site = resolve_site(payload, journal)
+        elif payload.cwd() or use_process_cwd:
             site = site_from_payload_cwd(payload.cwd(), payload.session(), namespace=namespace)
     except Exception as unresolvable:  # noqa: BLE001 — 도크의 그 자리다.
         journal.failure("the store site could not be resolved", unresolvable)

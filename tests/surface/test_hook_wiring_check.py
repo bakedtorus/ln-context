@@ -17,6 +17,7 @@ import pytest
 from lncontextservice.installer import claude_hook_wiring, codex_hook_wiring
 from lncontextservice.installer.wiring_intent import WiringIntent
 from lncontextservice.plugin_skill import mcp_instructions
+from lncontextservice.caller_names import AGY_NAMESPACE
 from lncontextservice.surface.hook_wiring_check import HookWiringCheck, host_of
 from lncontextservice.surface.mcp_server import McpServer
 from lninstallbase.locations import InstallerLocations
@@ -78,6 +79,12 @@ def test_project_hooks_alone_do_not_count(tmp_path: Path) -> None:
     assert _initialize(check, "claude-code").startswith("[ln_context] The ln-context Claude Code hooks are not wired")
     _write(check.home / ".claude" / "settings.json", _claude_hooks(user=False))  # 옛 꼴이 사용자 자리에 있어도 같다
     assert _initialize(check, "claude-code").startswith("[ln_context] The ln-context Claude Code hooks are not wired")
+
+
+@pytest.mark.parametrize("name", ["antigravity-client", "Antigravity", "antigravity-ide", "google-antigravity/2.0"])
+def test_every_antigravity_client_is_checked_as_antigravity(tmp_path: Path, name: str) -> None:
+    assert host_of(name) == AGY_NAMESPACE
+    assert _initialize(_check(tmp_path), name).startswith("[ln_context] The ln-context Antigravity hooks are not wired")
 
 
 def test_an_unknown_client_and_no_check_are_not_checked(tmp_path: Path) -> None:

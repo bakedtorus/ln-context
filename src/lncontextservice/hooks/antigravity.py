@@ -1,4 +1,8 @@
-"""Antigravity CLI hook payloads and responses.
+"""Antigravity hook payloads and responses — the app, the CLI and the IDE.
+
+A conversation can have several folders. :func:`_resolve_agy_site` writes the folders of the payload down for the MCP
+server, which is told only the conversation id, and stands the hook on the store the two choose alike
+(:mod:`~lncontextservice.hooks.agy_workspace_binding`).
 
 At a ``PreInvocation`` that finds the host's compaction (a new ``CHECKPOINT``), the reminder state starts over and the
 store's supply (manual and coordinates) goes in as ``injectSteps``. The MCP answers spooled for the session always go
@@ -6,10 +10,19 @@ in, and a turn's first model call also gets the prompt recall.
 """
 
 import json
-from typing import Any
+import logging
+from pathlib import Path
+from typing import Any, Optional
 
+from lncontextservice.access.runtime_home import runtime_home_from_environment
 from lncontextservice.hooks import reminder_hook, session_start
 from lncontextservice.hooks.agy_response_spool import consume_spooled_steps
+from lncontextservice.hooks.agy_workspace_binding import (
+    CHOICE_AMBIGUOUS,
+    read_agy_workspace,
+    record_agy_workspace,
+    resolve_workspace_store,
+)
 from lncontextservice.hooks.antigravity_compaction import (
     check_and_advance_compaction,
     record_session_start,
@@ -17,13 +30,16 @@ from lncontextservice.hooks.antigravity_compaction import (
 from lncontextservice.hooks.hook_entry import run_hook
 from lncontextservice.hooks.hook_journal import HookJournal
 from lncontextservice.hooks.hook_payload import HookPayload
-from lncontextservice.hooks.hook_site import HookSite
+from lncontextservice.hooks.hook_site import HookSite, profile_home_policy
 from lncontextservice.hooks.post_tool_budget import StageClock
 from lncontextservice.hooks.post_tool_dispatch import run_stages
 from lncontextservice.hooks.prompt_recall import recall_for_prompt
 from lncontextservice.plugin_skill import warm_up_manual
 from lninstallbase.host_places import SERVER_KEY
 from lncontextservice.caller_names import AGY_NAMESPACE
+from lncontextservice.surface.session_state import SessionKey
+
+logger = logging.getLogger(__name__)
 
 # agy runs hook commands in their configuration directory. Only the payload knows the workspace.
 RUNS_WITHOUT_STORE = True
@@ -64,6 +80,8 @@ def parse(raw: str) -> HookPayload:
         "hook_event_name": event,
         "cwd": data.get("cwd"),
         "session_id": data.get("conversationId"),
+        "workspace_paths": data.get("workspacePaths"),
+        "root_session_id": data.get("rootConversationId"),
         "tool_use_id": call.get("id"),
         "tool_name": tool,
         "tool_input": inputs,
@@ -76,6 +94,49 @@ def parse(raw: str) -> HookPayload:
         "last_user_input": data.get("lastUserInput"),
         "initial_num_steps": data.get("initialNumSteps"),
     })
+
+
+def _runtime_root() -> Path:
+    # server_environment 는 무거워 부를 때만 문다.
+    from lncontextservice.surface.server_environment import process_environment
+
+    return runtime_home_from_environment(process_environment()).root()
+
+
+def _workspace_of(payload: HookPayload, journal: HookJournal) -> tuple[str, tuple[str, ...]]:
+    """The folders of the payload's conversation, written down for the MCP server on the way.
+
+    A conversation that names no folder takes those of its root conversation, as the server does. A record that cannot
+    be written costs the server its route, not the hook its own: the payload's folders still stand.
+    """
+    cwd, paths, session = payload.cwd(), payload.workspace_paths(), payload.session()
+    if not session or not (cwd or paths or payload.root_session()):
+        return cwd, paths
+    try:
+        root = _runtime_root()
+        record_agy_workspace(session, cwd, paths, payload.root_session(), runtime_root=root)
+        if not cwd and not paths:
+            binding = read_agy_workspace(session, runtime_root=root)
+            if binding is not None:
+                return binding.cwd, binding.workspace_paths
+    except Exception as failure:  # noqa: BLE001 — the record serves the server; the hook goes on
+        journal.failure("the workspace folders of this conversation could not be recorded", failure)
+    return cwd, paths
+
+
+def _resolve_agy_site(payload: HookPayload, journal: HookJournal) -> Optional[HookSite]:
+    """The store this hook stands on, or ``None`` when there is none or it is not clear which."""
+    choice = resolve_workspace_store(*_workspace_of(payload, journal))
+    if choice.found() and choice.database_path is not None:
+        if not Path(choice.database_path).is_file():
+            return None
+        return HookSite(choice.database_path, SessionKey(AGY_NAMESPACE, payload.session()),
+                        global_reminder_policy=profile_home_policy())
+    resolution = choice.resolution
+    if resolution is not None and (choice.kind == CHOICE_AMBIGUOUS or resolution.repair_first()):
+        logger.warning("antigravity hook stands on no store: %s", resolution.statement())
+        journal.note(f"no store for this conversation ({resolution.absence_reason}): {resolution.statement()}")
+    return None
 
 
 def without_store(payload: HookPayload, journal: HookJournal) -> bool:
@@ -157,7 +218,8 @@ def _pre_invocation(site: HookSite, payload: HookPayload, journal: HookJournal) 
 
 def main() -> int:
     return run_hook("antigravity", handle, namespace=AGY_NAMESPACE, parse_payload=parse,
-                    without_store=without_store, use_process_cwd=False)
+                    without_store=without_store, use_process_cwd=False,
+                    resolve_site=_resolve_agy_site)
 
 
 if __name__ == "__main__":

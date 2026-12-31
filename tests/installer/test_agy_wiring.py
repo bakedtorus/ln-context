@@ -109,15 +109,31 @@ def test_rewire_relocates_python_and_keeps_user_env(tmp_path):
     assert entry["env"] == {**current.environment(), "EXTRA": "kept"}
 
 
+@pytest.mark.parametrize("product", ["antigravity", "antigravity-cli", "antigravity-ide"])
+def test_each_antigravity_product_alone_is_wired(tmp_path, product):
+    intent = WiringIntent(InstallerLocations.from_runtime())
+    (tmp_path / ".gemini").mkdir()
+    (tmp_path / ".gemini" / product).write_text("a file is no product directory", encoding="utf-8")
+    skipped = agy_wiring.install(tmp_path, intent, "1", mcp=True)
+    assert skipped.state == "skipped" and not agy_wiring.config_dir(tmp_path).exists()
+    (tmp_path / ".gemini" / product).unlink()
+    (tmp_path / ".gemini" / product).mkdir()
+    agy_wiring.config_dir(tmp_path).mkdir()
+    for kind in (True, False):
+        assert agy_wiring.install(tmp_path, intent, "1", mcp=kind).state == "wrote"
+    assert agy_presence(tmp_path).complete()
+
+
 def test_workspace_free_hook_does_not_attach_to_the_config_directory(monkeypatch, capsys):
     import io
     import sys
-    from lncontextservice.hooks import hook_entry
+    from lncontextservice.hooks import agy_workspace_binding, hook_entry
 
     def unexpected(*args, **kwargs):
         pytest.fail("a workspace-free agy hook looked up a project")
 
     monkeypatch.setattr(hook_entry, "site_from_payload_cwd", unexpected)
+    monkeypatch.setattr(agy_workspace_binding, "discover_store", unexpected)
     monkeypatch.setattr(hook_entry, "reconfigure_stdio_utf8", lambda: None)
     monkeypatch.setattr(sys, "stdin", io.StringIO('{"hookEventName":"PreToolUse","cwd":""}'))
     assert antigravity.main() == 0

@@ -1,6 +1,6 @@
 """Session-scoped atomic spool bridging >7KB agy MCP responses to PreInvocation injectSteps.
 
-When an Antigravity CLI session with ``PreInvocation`` wired calls one of the seven essential
+When an Antigravity session with ``PreInvocation`` wired calls one of the seven essential
 ln-context tools and the serialized MCP response exceeds :data:`SPOOL_THRESHOLD_BYTES` (7,000B),
 the local stdio MCP surface writes a lossless structured-text rendering into
 ``~/.ln-context-profiles/oss/agy_spool/<safe_session_id>/`` using monotonic sequence filenames and atomic

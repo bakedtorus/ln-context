@@ -1,4 +1,4 @@
-agents — what differs per agent: Claude Code, Codex, Antigravity CLI, Hermes, Windows
+agents — what differs per agent: Claude Code, Codex, Antigravity, Hermes, Windows
 
 Start each agent once before the global layer. The installer writes into files the agents own
 (~/.claude.json, codex on PATH); an agent never started is a [skipped] line, and that agent then
@@ -34,10 +34,28 @@ Codex
   --codex-executable <path>  names the Codex CLI instead of searching PATH (on Windows name
                              codex.exe, not a .cmd wrapper).
 
-Antigravity CLI (agy)
-  Start agy once, then run the global installer. It registers ln-context in
-  ~/.gemini/config/mcp_config.json and its named hooks in ~/.gemini/config/hooks.json.
-  Start a new conversation in the project. /mcp and /hooks show the loaded entries.
+Antigravity (app, CLI and IDE)
+  Start the app, the CLI (agy) or the IDE once, then run the global installer. It looks for
+  ~/.gemini/antigravity, ~/.gemini/antigravity-cli or ~/.gemini/antigravity-ide, and registers
+  ln-context in ~/.gemini/config/mcp_config.json and its named hooks in
+  ~/.gemini/config/hooks.json, which all three read. If the app or the IDE was open, restart
+  it. Then start a new conversation in the project. In the CLI, /mcp and /hooks show the loaded
+  entries.
+  The app runs one MCP server for all conversations. The hooks write down which folders each
+  conversation has (in agy_workspaces/ under the runtime directory, removed after a day without
+  use), and the server takes each call to the store of its conversation:
+    1. the store of the working directory, when it has one;
+    2. otherwise the one store the workspace folders lead to. Worktrees of a project count once;
+    3. folders with different stores are refused (absence_tag multiple_workspace_stores) and
+       nothing is read or written. Open the main project's folder as the working directory, or
+       give each project its own conversation. To read the other project from there, pass its
+       name as project_text to the reading tools.
+  Without the hooks the server cannot tell which folders a conversation has, and in the app every
+  call is refused with absence_tag workspace_not_recorded. Open a project folder if none is open;
+  otherwise run the global installer again and start a new conversation. A conversation the hooks
+  recorded with no folder open is refused with absence_tag no_workspace_folder: open the project's
+  folder, then start a conversation there.
+  Calls of different projects run side by side; calls to one store run one at a time.
 
 Hermes
   ln-context attaches to Hermes as a plugin, not as an MCP server: a Hermes MCP connection is not

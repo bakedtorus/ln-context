@@ -1,4 +1,4 @@
-"""Install the Antigravity CLI user MCP entry and named hook definition."""
+"""Install the user MCP entry and named hook definition the Antigravity app, CLI and IDE share."""
 
 import json
 import os
@@ -19,15 +19,22 @@ from lnportableio.file_lock import exclusive_file_lock
 from lnportableio.preserved_text import encode_in_line_ending, line_ending_of
 from lnportableio.replacing_file import replace_bytes, DURABILITY_NONE
 
-MCP_WHERE = "Antigravity CLI MCP"
-HOOK_WHERE = "Antigravity CLI hooks"
+MCP_WHERE = "Antigravity MCP"
+HOOK_WHERE = "Antigravity hooks"
 MCP_FILE = "mcp_config.json"
 HOOK_FILE = "hooks.json"
+# Each product makes its own directory under ~/.gemini when it first runs; all of them read ~/.gemini/config.
+PRODUCT_DIRECTORIES = ("antigravity", "antigravity-cli", "antigravity-ide")
 PREVIOUS_HOOK_EVENTS = ("SessionStart", "PreToolUse", "PostToolUse", "Stop")
 
 
 def config_dir(home: Path) -> Path:
     return home / ".gemini" / "config"
+
+
+def installed(home: Path) -> bool:
+    """Whether the Antigravity app, CLI or IDE has run for this user."""
+    return any((home / ".gemini" / name).is_dir() for name in PRODUCT_DIRECTORIES)
 
 
 def _hooks_for(events: tuple[str, ...]) -> dict[str, Any]:
@@ -70,8 +77,9 @@ def missing_hooks(document: dict) -> tuple[str, ...]:
 
 def install(home: Path, intent: WiringIntent, stamp: str, *, mcp: bool, rewire: bool = False) -> InstallOutcome:
     where = MCP_WHERE if mcp else HOOK_WHERE
-    if not (home / ".gemini" / "antigravity-cli").is_dir():
-        return InstallOutcome.skipped(where, "start agy once, then run the global installer")
+    if not installed(home):
+        return InstallOutcome.skipped(where, "start the Antigravity app, CLI (agy) or IDE once, then run the global "
+                                             "installer")
     path = config_dir(home) / (MCP_FILE if mcp else HOOK_FILE)
     with exclusive_file_lock(path.with_suffix(".ln-context.lock"), timeout=5):
         original = path.read_bytes() if path.exists() else None

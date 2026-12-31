@@ -112,6 +112,13 @@ ABSENT_START_MISSING = "start_directory_missing"
 ABSENT_REDIRECT_UNRESOLVED = "redirect_unresolved"
 # 그 자리의 파일이 다른 서버를 소유자로 적었다 — 이 배포판은 로컬 저장소만 열므로 사람이 먼저 정한다.
 ABSENT_EXTERNAL_STORE = "external_store"
+# 한 대화의 작업 폴더 여럿이 서로 다른 저장소를 가리킨다 — :func:`discover_store` 는 자리 하나만 보므로 이 사유를 내지
+# 않고, 폴더 목록을 받는 상위 판정(:mod:`~lncontextservice.hooks.agy_workspace_binding`)이 낸다.
+ABSENT_MULTIPLE_WORKSPACE_STORES = "multiple_workspace_stores"
+# 여러 대화가 함께 쓰는 서버가 부른 대화의 작업 폴더를 모른다 — 폴더를 적는 것은 훅이고, 이 사유도 같은 상위 판정이 낸다.
+ABSENT_WORKSPACE_UNRECORDED = "workspace_not_recorded"
+# 그런 서버를 부른 대화에 열린 폴더가 하나도 없다 — 훅의 기록은 있으나 폴더가 비었다. 이 사유도 같은 상위 판정이 낸다.
+ABSENT_NO_WORKSPACE = "no_workspace_folder"
 
 # 세우는 명령이 다음 걸음이 **아닌** 사유들 — 사람이 그 자리를 먼저 봐야 한다.
 # 거절과 세션 주입이 이 표로 처방을 가른다.
@@ -124,6 +131,9 @@ REPAIR_FIRST_REASONS: Tuple[str, ...] = (
     ABSENT_START_MISSING,
     ABSENT_REDIRECT_UNRESOLVED,
     ABSENT_EXTERNAL_STORE,
+    ABSENT_MULTIPLE_WORKSPACE_STORES,
+    ABSENT_WORKSPACE_UNRECORDED,
+    ABSENT_NO_WORKSPACE,
 )
 
 # 발견의 동작 — 구현이 하는 일과 같은 말을 ``--help`` 가 읽는다.
@@ -326,6 +336,12 @@ class StoreResolution:
             )
         if self.absence_reason == ABSENT_EXTERNAL_STORE:
             return f"There is no local store: {self.detail}"
+        if self.absence_reason == ABSENT_MULTIPLE_WORKSPACE_STORES:
+            return f"There is no single store to open: {self.detail}"
+        if self.absence_reason == ABSENT_WORKSPACE_UNRECORDED:
+            return f"The store of this conversation is not known: {self.detail}"
+        if self.absence_reason == ABSENT_NO_WORKSPACE:
+            return f"This conversation has no project folder: {self.detail}"
         if self.absence_reason == ABSENT_STORE_UNREADABLE:
             return (
                 f"There is no store: {self.halted_at} is a "
@@ -578,12 +594,15 @@ __all__ = [
     "ABSENT_GIT_UNASKED",
     "ABSENT_HERE_AND_MAIN",
     "ABSENT_MIXED_LEGACY",
+    "ABSENT_MULTIPLE_WORKSPACE_STORES",
+    "ABSENT_NO_WORKSPACE",
     "ABSENT_ON_WSL_FILE_SYSTEM",
     "ABSENT_OUTSIDE_GIT",
     "ABSENT_REDIRECT_UNRESOLVED",
     "ABSENT_START_MISSING",
     "ABSENT_START_UNREADABLE",
     "ABSENT_STORE_UNREADABLE",
+    "ABSENT_WORKSPACE_UNRECORDED",
     "CACHE_FILE_NAME",
     "DISCOVERY_NARRATION",
     "DOMAIN_FILE_NAME",

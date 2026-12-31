@@ -7,7 +7,8 @@ connection, and when something is missing it puts a paragraph in front of the in
 tell the user before anything else, and logs an error.
 
 ★**The host is read from ``clientInfo.name``**: a name that contains ``claude`` is Claude Code (the user
-settings, ``--global`` groups), one that contains ``codex`` is Codex, and ``antigravity-client`` identifies Antigravity.
+settings, ``--global`` groups), one that contains ``codex`` is Codex, and one that contains ``antigravity`` is
+Antigravity (its app, CLI and IDE name themselves differently).
 The matching host's global hooks are checked.
 
 ★**A file that cannot be read is said as such** («could not be checked»), never as «missing». A check that raises does
@@ -42,7 +43,7 @@ HOST_CLAUDE = CLAUDE_NAMESPACE
 HOST_CODEX = CODEX_NAMESPACE
 
 # 사람이 읽는 호스트 이름 — 경고 문단에만 실린다.
-HOST_NAMES = {AGY_NAMESPACE: "Antigravity CLI", HOST_CLAUDE: "Claude Code", HOST_CODEX: "Codex"}
+HOST_NAMES = {AGY_NAMESPACE: "Antigravity", HOST_CLAUDE: "Claude Code", HOST_CODEX: "Codex"}
 # 훅은 사용자 설정에 서므로 어느 자리에서 전역 설치기를 돌려도 같다.
 ANY_DIRECTORY = "any directory"
 
@@ -50,7 +51,7 @@ ANY_DIRECTORY = "any directory"
 def host_of(client_name: str) -> Optional[str]:
     """``clientInfo.name`` → 판정할 호스트, 모르는 클라이언트는 ``None``."""
     lowered = client_name.lower()
-    if lowered == "antigravity-client":
+    if "antigravity" in lowered:
         return AGY_NAMESPACE
     if "claude" in lowered:
         return HOST_CLAUDE
@@ -131,7 +132,7 @@ class HookWiringCheck:
         return ""
 
     def agy_pre_invocation_wired(self) -> bool:
-        """Whether Antigravity CLI's ``PreInvocation`` hook is wired and readable under ``self.home``."""
+        """Whether Antigravity's ``PreInvocation`` hook is wired and readable under ``self.home``."""
         try:
             presence = self._presence(AGY_NAMESPACE)
         except Exception:  # noqa: BLE001 — fail-open: treat unreadable check as unwired

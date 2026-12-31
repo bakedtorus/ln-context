@@ -37,7 +37,7 @@ class HelpTopic:
 HELP_TOPICS: Tuple[HelpTopic, ...] = (
     HelpTopic("project", "the project command, worktrees and where a project's record belongs"),
     HelpTopic("upgrade", "what to run after new code arrives, and --rewire when the checkout or Python moves"),
-    HelpTopic("agents", "what differs for Claude Code, Codex, Antigravity CLI, Hermes and Windows"),
+    HelpTopic("agents", "what differs for Claude Code, Codex, Antigravity, Hermes and Windows"),
     HelpTopic("embedding", "the embedding server and reranker search uses, and the search settings file that names them"),
     HelpTopic("logs", "where the installer, the server, and the hooks write what went wrong"),
     HelpTopic("stages", "a store's stage definition: export, preview, apply"),

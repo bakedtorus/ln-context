@@ -53,6 +53,7 @@ from __future__ import annotations
 import importlib
 import json
 import logging
+import shlex
 import sys
 import threading
 import time
@@ -71,7 +72,7 @@ from lncontextservice.surface.request_transport import (
     REQUEST_META, RequestTransport, replayed_response, requesting,
 )
 if TYPE_CHECKING:
-    from lncontextservice.access.direct_owner_client import OwnerSession
+    from lncontextservice.access.direct_owner_client import CallResolution, OwnerSession
 from lncontext.interface_text import (
     KIND_OBJECT,
     NOTICE_CALLER_UNATTRIBUTED,
@@ -94,6 +95,7 @@ from lncontextservice.surface.server_environment import (
     manual_transport_from_environment,
     process_environment,
     profile_home_from_environment,
+    runtime_home_from_environment_boundary,
     settings_from_environment,
     usage_text,
 )
@@ -115,13 +117,20 @@ from lncontextservice.surface.call_attribution import (
     resolve_caller,
 )
 from lncontextservice.caller_names import AGY_NAMESPACE, CLAUDE_NAMESPACE
-from lncontextservice.hooks.agy_response_spool import maybe_spool_agy_jsonrpc_answer
+from lncontextservice.hooks.agy_response_spool import AGY_CONVERSATION_META_KEY, maybe_spool_agy_jsonrpc_answer
+from lncontextservice.hooks.agy_workspace_binding import (
+    CHOICE_NO_WORKSPACE,
+    no_workspace_folder,
+    read_agy_workspace,
+    resolve_workspace_store,
+    unrecorded_workspace,
+)
 from lncontextservice.surface.agy_call_attribution import resolve_agy_caller
 from lncontextservice.surface.codex_call_attribution import resolve_codex_caller
 from lncontextservice.surface.hermes_call_attribution import resolve_hermes_caller
 from lncontextservice.surface.service_assembly import ServiceAssembly
 from lncontextservice.surface.session_writes import SessionWrites
-from lncontext.store.store_discovery import discover_store, founding_refused
+from lncontext.store.store_discovery import StoreResolution, discover_store, founding_refused
 from lncontextservice.surface.store_opening import OpenedStore, PendingStore
 from lncontext.body.refusal import Refusal
 from lncontextservice.surface.surface_fault import SurfaceFault
@@ -859,6 +868,14 @@ def _project_command() -> str:
     return InstallerLocations.from_runtime().project_command()
 
 
+def _project_command_in(folder: str) -> str:
+    """그 폴더로 들어가 프로젝트 자리를 세우는 한 줄 — 서버가 선 자리와 대화의 폴더가 다를 때의 처방이다."""
+    if sys.platform == "win32":
+        quoted = folder.replace("'", "''")
+        return f"Set-Location -LiteralPath '{quoted}'; {_project_command()}"
+    return f"cd {shlex.quote(folder)} && {_project_command()}"
+
+
 def _with_notice(
     response: Mapping[str, Any], notice: Notice
 ) -> Dict[str, Any]:
@@ -891,7 +908,7 @@ def _request_evidence_refused(name: str, rejected: RequestEvidenceError) -> Dict
 
 
 def _store_absent_refusal(
-    absence: str, absence_reason: str = "", remedy_command: str = ""
+    absence: str, absence_reason: str = "", remedy_command: str = "", *, say_where: bool = False,
 ) -> Dict[str, Any]:
     """저장소 부재의 거절 하나 — 두 무대(stdio 재해소·hermes 빈 표면)가 같은 것을 쓴다.
 
@@ -900,7 +917,8 @@ def _store_absent_refusal(
     없는 디렉터리 · 프로필 흔적과 저장소의 혼재 · git 에게 묻지 못함)에는 칠 명령이
     없어 발견의 문장(``detail``)만 있다 — 그 자리를 본 사람이 다음 걸음을 정한다.
     ``absence_tag`` 가 사유를 값으로 나르므로 부르는 쪽이 문장을 해석하지 않는다.
-    조립이 한 자리라 어느 무대의 거절도 다른 처방을 말하지 않는다.
+    조립이 한 자리라 어느 무대의 거절도 다른 처방을 말하지 않는다. *say_where* 는 세우는 명령을 싣는 거절에도 발견의
+    문장을 싣는다 — 부른 대화의 폴더가 서버가 선 자리와 다르면 어디를 봤는지가 답에 있어야 한다.
     """
     values: Dict[str, Any] = {"reason_tag": REASON_STORE_ABSENT}
     if absence_reason:
@@ -909,6 +927,8 @@ def _store_absent_refusal(
         values["detail"] = absence
         case = "store_absent_needs_a_look"
     else:
+        if say_where:
+            values["detail"] = absence
         values["remedy_command"] = remedy_command or _project_command()
         case = "store_absent"
     return refused(
@@ -1229,7 +1249,7 @@ def main(
     resolution = discover_store(Path.cwd())
     logger.info("%s", resolution.statement())
     hook_check = hook_wiring_check_here(Path.cwd(), Path.home())
-    from lncontextservice.access.direct_owner_client import serve_through_owner, serve_until_store_then_owner
+    from lncontextservice.access.direct_owner_client import serve_dynamic_direct_owners, serve_through_owner
 
     # ★**direct 저장소는 한 소유 프로세스가 연다**: 이 서버는 저장소 파일을 열지 않고, 그 저장소의 소유자
     # 프로세스(없으면 띄운다)에 연결 문맥 하나를 열어 stdio의 줄을 그리로 나른다. 워크트리·세션 여럿이 한 저장소를 같이
@@ -1240,6 +1260,8 @@ def main(
         return
     # 부재 상태 — 문 전량을 기본 사슬 어휘로 광고한다. 이 프로세스는 저장소를 열지 않는다: 도구 호출마다 저장소를 다시
     # 찾고, direct 저장소가 서면 그 소유자로 갈아탄다. 사고 파일은 아직 «옆»이 없다(저장소가 없으므로).
+    # Antigravity 앱은 이 자리에 서버 하나를 띄워 모든 대화가 같이 쓴다 — 대화를 밝힌 호출은 훅이 적어 둔 그 대화의
+    # 폴더에서 저장소를 찾아 대화마다 다른 문맥으로 그 소유자에게 간다.
     pending = _pending_store(_OwnerBoundPending, resolution, settings, embed_host_of, managed_ollama_directory,
                              global_asking_policy, global_confrontation_policy, reranker)
     absent = McpServer(
@@ -1247,8 +1269,11 @@ def main(
         manual_transport=manual_transport, context_id=uuid.uuid4().hex,
         hook_check=hook_check,
     )
+    runtime_root = runtime_home_from_environment_boundary().root()
     try:
-        serve_until_store_then_owner(absent, _direct_store_here, _owner_session, sys.stdin, sys.stdout)
+        serve_dynamic_direct_owners(absent, _direct_store_here,
+                                    lambda message: _resolve_agy_call(message, runtime_root),
+                                    _owner_session, sys.stdin, sys.stdout)
     finally:
         pending.stop()
 
@@ -1269,7 +1294,7 @@ def _pending_store(kind: type, resolution: Any, settings: Any, embed_host_of: Ca
 
 class _OwnerBoundPending(PendingStore):
     """부재 상태의 저장소 — **이 프로세스에서 열지 않는다**. 저장소가 서면 소유자로 갈아타는 자리는
-    :func:`~lncontextservice.access.direct_owner_client.serve_until_store_then_owner` 이고, 그 사이에 선 저장소도 여기서
+    :func:`~lncontextservice.access.direct_owner_client.serve_dynamic_direct_owners` 이고, 그 사이에 선 저장소도 여기서
     열리지 않아 다음 호출이 소유자로 간다."""
 
     def opened_now(self) -> Optional[OpenedStore]:
@@ -1285,8 +1310,54 @@ def _direct_store_here() -> Optional[str]:
     return database_path
 
 
-def _owner_session(database_path: str) -> "OwnerSession":
-    """이 저장소의 소유자에 연결 문맥 하나 — 주소는 실행 영역 아래의 짧은 자리다."""
+def _resolve_agy_call(message: Mapping[str, Any], runtime_root: Path) -> "CallResolution":
+    """Antigravity 의 도구 호출 하나가 갈 자리 — 그 대화의 저장소, 거절, 또는 ``None``(이 서버가 선 자리의 길).
+
+    호출은 대화 id 만 싣고 폴더는 훅이 실행 영역에 적어 둔다. 훅의 기록이 없거나 열린 폴더가 하나도 없는 대화는, 서버가
+    선 자리에 저장소가 있을 때만 ``None`` 이고(그 저장소로 간다) 아니면 각각의 사유로 거절한다. 폴더가 여러 저장소를
+    가리키거나 저장소가 없으면, 서버가 선 자리가 아니라 그 폴더의 사유와 조치를 거절로 답한다.
+    """
+    from lncontextservice.access.direct_owner_client import DynamicRoute
+
+    params = message.get("params")
+    metadata = params.get("_meta") if isinstance(params, Mapping) else None
+    if not isinstance(metadata, Mapping) or resolve_agy_caller(metadata, lambda: "") is None:
+        return None
+    conversation_id = str(metadata[AGY_CONVERSATION_META_KEY])
+    binding = read_agy_workspace(conversation_id, runtime_root=runtime_root)
+    if binding is None:
+        logger.warning("conversation %s has no workspace record under %s — the Antigravity hooks write it",
+                       conversation_id, runtime_root)
+        if _direct_store_here() is not None:
+            return None
+        unrecorded = unrecorded_workspace(str(Path.cwd()), InstallerLocations.from_runtime().global_command())
+        return _agy_refusal(message, conversation_id, unrecorded)
+    choice = resolve_workspace_store(binding.cwd, binding.workspace_paths)
+    if choice.kind == CHOICE_NO_WORKSPACE:
+        if _direct_store_here() is not None:
+            return None
+        return _agy_refusal(message, conversation_id, no_workspace_folder(str(Path.cwd())))
+    if choice.found() and choice.database_path is not None and choice.workspace_cwd is not None:
+        return DynamicRoute(conversation_id, choice.database_path, choice.workspace_cwd)
+    resolution = choice.resolution
+    assert resolution is not None  # every other choice rests on a discovery
+    remedy = "" if resolution.repair_first() else _project_command_in(str(choice.workspace_cwd))
+    return _agy_refusal(message, conversation_id, resolution, remedy)
+
+
+def _agy_refusal(message: Mapping[str, Any], conversation_id: str, resolution: StoreResolution,
+                 remedy: str = "") -> Dict[str, Any]:
+    """한 대화의 호출에 대한 저장소 부재 거절 — JSON-RPC 답 그대로다."""
+    logger.warning("conversation %s is refused — %s", conversation_id, resolution.statement())
+    refusal = _store_absent_refusal(resolution.statement(), resolution.absence_reason, remedy, say_where=True)
+    return _result(message.get("id"), _tool_answer(refusal))
+
+
+def _owner_session(database_path: str, workspace_cwd: Optional[str] = None) -> "OwnerSession":
+    """이 저장소의 소유자에 연결 문맥 하나 — 주소는 실행 영역 아래의 짧은 자리다.
+
+    *workspace_cwd* 는 그 문맥이 일하는 폴더다. 없으면 이 프로세스가 선 자리다.
+    """
     from lncontextservice.access.direct_owner_client import OwnerSession
     from lncontextservice.access.direct_owner_service import ContextRequest
     from lncontextservice.access.local_owner_ipc import default_client_transport, default_launcher, endpoint_for
@@ -1294,8 +1365,9 @@ def _owner_session(database_path: str) -> "OwnerSession":
 
     environment = process_environment()
     endpoint = endpoint_for(Path(database_path).parent, runtime_home_from_environment(environment).root())
-    request = ContextRequest(cwd=str(Path.cwd()))
-    return OwnerSession(default_client_transport(endpoint), default_launcher(Path.cwd()), database_path, endpoint,
+    place = Path.cwd() if workspace_cwd is None else Path(workspace_cwd)
+    request = ContextRequest(cwd=str(place))
+    return OwnerSession(default_client_transport(endpoint), default_launcher(place), database_path, endpoint,
                         request)
 
 

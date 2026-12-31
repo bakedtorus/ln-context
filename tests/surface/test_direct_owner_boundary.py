@@ -25,7 +25,11 @@ from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 import pytest
 
-from lncontextservice.access.direct_owner_client import OUTCOME_UNKNOWN_CODE, OwnerSession
+from lncontextservice.access.direct_owner_client import (
+    DIRECT_RPC_TIMEOUT_SECONDS,
+    OUTCOME_UNKNOWN_CODE,
+    OwnerSession,
+)
 from lncontextservice.access.direct_owner_service import (
     DOOR_CONTEXT_OPEN,
     DOOR_CONTEXT_RELEASE,
@@ -207,9 +211,11 @@ class _ClientTransport:
     def __init__(self, script: Dict[str, List[Any]]) -> None:
         self.script = {door: list(answers) for door, answers in script.items()}
         self.calls: List[Tuple[str, Mapping[str, Any]]] = []
+        self.timeouts: List[float] = []
 
     def call(self, door: str, payload: Mapping[str, Any], timeout_seconds: float) -> Any:
         self.calls.append((door, payload))
+        self.timeouts.append(timeout_seconds)
         answers = self.script.get(door, [])
         answer = answers.pop(0) if len(answers) > 1 else (answers[0] if answers else {})
         if isinstance(answer, BaseException):
@@ -302,6 +308,34 @@ def test_a_message_that_never_left_is_sent_again_after_the_owner_is_back() -> No
     })
     session = _session(transport, _Launcher())
     assert session.forward({"jsonrpc": "2.0", "id": 5, "method": "tools/call"})[0] == reply["answer"]
+
+
+def test_a_message_with_its_own_time_limit_asks_that_long_and_others_the_session_s_limit() -> None:
+    reply = {"answer": {"jsonrpc": "2.0", "id": 5, "result": {}}, "notifications": []}
+    transport = _ClientTransport({DOOR_CONTEXT_OPEN: [OPENED], DOOR_RPC: [reply]})
+    session = _session(transport, _Launcher())
+    message = {"jsonrpc": "2.0", "id": 5, "method": "tools/list"}
+    session.forward(message)
+    session.forward(message, timeout_seconds=1.5)
+    session.forward(message)
+    asked = [seconds for (door, _), seconds in zip(transport.calls, transport.timeouts) if door == DOOR_RPC]
+    assert asked == [DIRECT_RPC_TIMEOUT_SECONDS, 1.5, DIRECT_RPC_TIMEOUT_SECONDS]
+
+
+@pytest.mark.parametrize("lost", [{"refused": REASON_CONTEXT_UNKNOWN, "detail": "lapsed"},
+                                  OwnerUnreachable("no socket", sent_possibly=False)])
+def test_a_message_with_its_own_time_limit_opens_no_context_and_leaves_that_to_the_next(lost: Any) -> None:
+    reply = {"answer": {"jsonrpc": "2.0", "id": 5, "result": {}}, "notifications": []}
+    transport = _ClientTransport({
+        DOOR_CONTEXT_OPEN: [OPENED, dict(OPENED, context_id="ctx-2")], DOOR_RPC: [lost, reply]})
+    launcher = _Launcher()
+    session = _session(transport, launcher)
+    session.open()
+    message = {"jsonrpc": "2.0", "id": 5, "method": "tools/list"}
+    with pytest.raises(OwnerUnreachable, match="opens none"):
+        session.forward(message, timeout_seconds=1.5)
+    assert [door for door, _ in transport.calls] == [DOOR_CONTEXT_OPEN, DOOR_RPC] and launcher.launched == []
+    assert session.forward(message)[0] == reply["answer"] and session.context_id() == "ctx-2"
 
 
 def test_close_releases_the_context() -> None:

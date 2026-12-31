@@ -57,10 +57,16 @@ $ python -m lninstaller --rewire
 |---|---|---|
 | **Claude Code** | `~/.claude.json`의 MCP 서버, `~/.claude/settings.json`의 훅 | 새 세션을 열면 `/mcp` 목록에 서버가 표시됩니다 |
 | **Codex** | `~/.codex/config.toml`의 MCP 서버, `~/.codex/hooks.json`의 훅 | `/hooks`에서 훅을 한 번 승인합니다 |
-| **Antigravity CLI** | `~/.gemini/config/mcp_config.json` 및 `hooks.json` | 새 대화를 시작합니다 |
+| **Antigravity** (앱, CLI, IDE) | 셋이 함께 쓰는 `~/.gemini/config/mcp_config.json` 및 `hooks.json` | 새 대화를 시작합니다. 앱이나 IDE가 켜져 있었다면 먼저 다시 실행합니다 |
 | **Hermes** | 디렉터리 플러그인(이 저장소의 로컬 체크아웃) | 아래 설명 참고 |
 
 각 에이전트의 설정 파일이 생성되어 있어야 하므로, 전역 설치 명령(`python -m lninstaller`)을 실행하기 전에 각 에이전트를 먼저 한 번 실행해 두세요. 훅은 새 세션에 미완료 작업 현황 맵을 제공하고, 사용자 프롬프트와 연관된 노드를 컨텍스트에 함께 첨부하며, 어떤 세션이 무엇을 기록했는지 추적하고, 에이전트에게 기록 시점을 안내합니다. 훅이 직접 노드를 기록하지는 않습니다.
+
+**Antigravity**는 한 대화에서 폴더를 여러 개 열 수 있고, 앱에서는 모든 대화가 MCP 서버 하나를 함께 씁니다. 훅이 대화마다 어떤 폴더를 열었는지 서버에 알려 주므로, 각 대화는 자기 프로젝트의 저장소에 연결됩니다.
+
+- 대화의 작업 디렉터리를 먼저 봅니다. 그곳에 저장소가 있으면 그 저장소를 씁니다.
+- 없으면 워크스페이스 폴더들을 살펴봅니다. 저장소가 하나로 모이면 그 저장소를 씁니다. 같은 프로젝트의 워크트리는 하나로 셉니다.
+- 저장소가 여러 개면 ln(context)는 아무것도 고르지 않고, 폴더 목록과 함께 호출을 거절합니다. 주 프로젝트의 폴더를 작업 디렉터리로 열거나 프로젝트마다 대화를 따로 여세요. 다른 프로젝트의 기록은 읽기 도구의 `project_text` 인자로 읽을 수 있습니다.
 
 **Hermes**는 MCP 연결에 세션의 작업 디렉터리(working directory)가 전달되지 않으므로 플러그인 방식으로 연동합니다. 이 저장소의 체크아웃을 `$HERMES_HOME/plugins/ln_context`에 배치하고 `ln_context` 플러그인을 활성화한 뒤, 읽기 전용 스킬 디렉터리인 `<checkout>/src/lncontext/skills`를 `skills.external_dirs`에 추가하세요. `embed_host`는 Hermes의 `config.yaml` 내 `plugins.entries.ln_context` 항목 아래에 설정합니다.
 
