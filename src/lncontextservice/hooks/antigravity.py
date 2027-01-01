@@ -140,8 +140,15 @@ def _resolve_agy_site(payload: HookPayload, journal: HookJournal) -> Optional[Ho
 
 
 def without_store(payload: HookPayload, journal: HookJournal) -> bool:
-    answer = {"decision": "allow"} if payload.event() in ("PreToolUse", "Stop") else {}
-    print(json.dumps(answer))
+    """A hook that stands on no store still hands over the spooled MCP answers: a server started in a project serves a
+    conversation that opened no folder, and the spool belongs to the conversation, not to a store."""
+    event = payload.event()
+    answer: dict[str, Any] = {"decision": "allow"} if event in ("PreToolUse", "Stop") else {}
+    if event == "PreInvocation":
+        steps = [_inject_step(chunk) for chunk in consume_spooled_steps(payload.session(), journal)]
+        if steps:
+            answer["injectSteps"] = steps
+    print(json.dumps(answer, ensure_ascii=False))
     return True
 
 
