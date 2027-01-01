@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Dict
 
 import pytest
+from concept_sentence import concept_verb_parts
 from surface_stage import SurfaceStage
 
 from lncontextservice.hooks import post_tool_dispatch
@@ -68,7 +69,8 @@ def _commit(server: McpServer, stage: SurfaceStage, summary: str) -> Dict[str, A
     assert declared["ok"], declared
     # concept 의 초안은 그 전용 문으로 연다.
     drafted = _surface(_call(server, "create_concept_draft", {
-        "subject_noun_nos": [stage.subject_noun()], "verb_text": summary, "reason_text": f"{summary}의 본문",
+        "subject_noun_nos": [stage.subject_noun()], **concept_verb_parts(summary),
+        "source_text": "시험 결정", "reason_text": f"{summary}의 본문",
         "parent_no": parent, "author_text": "시험",
     }))
     assert drafted["ok"], drafted

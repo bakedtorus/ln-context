@@ -98,7 +98,7 @@ def test_an_unconfirmed_line_points_at_its_closed_adopter_with_a_letter_and_pare
         stage.close()
     stage = SurfaceStage(path, settings=stage_settings(quote_total=200, card_total=4_000))
     try:
-        answer = stage.draft(f"{TOPIC} 새 결정", CONCEPT, home)
+        answer = stage.draft("정한다", CONCEPT, home, body=f"{TOPIC} 새 결정의 본문")
         report = _report(answer)
     finally:
         stage.close()

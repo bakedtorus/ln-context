@@ -11,6 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Callable, Dict, List
 
+from concept_sentence import concept_verb_parts
 from surface_stage import (
     BEHAVIOUR,
     CONCEPT,
@@ -385,7 +386,7 @@ def test_create_draft_similar_nodes_omit_link_arrays_and_commit_lays_no_related_
     fresh = SurfaceStage(db_path)
     try:
         # concept 의 초안은 그 전용 문으로 연다.
-        draft = fresh.concept_draft([fresh.subject_noun()], "연결번호 정리 후속 컨셉", "연결번호 정리 본체 컨셉 본문",
+        draft = fresh.concept_draft([fresh.subject_noun()], "잇는다", "연결번호 정리 본체 컨셉 본문",
                                     parent=other_gen)
         assert draft["ok"], draft
         similar = draft["result"]["similarity_report"]["similar_nodes"]
@@ -396,7 +397,8 @@ def test_create_draft_similar_nodes_omit_link_arrays_and_commit_lays_no_related_
         commit_args.update(
             {
                 "subject_noun_nos": [fresh.subject_noun()],
-                "verb_text": "연결번호 정리 후속 컨셉 확정",
+                **concept_verb_parts("연결번호 정리 확정"),
+                "source_text": "시험 결정",
                 "reason_text": "연결번호 정리 본체 컨셉 본문 수정",
             }
         )

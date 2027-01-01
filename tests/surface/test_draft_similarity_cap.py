@@ -38,7 +38,7 @@ def test_a_draft_shows_at_most_the_policy_cap_and_a_recall_its_output_count(tmp_
     _planted(path)
     stage = SurfaceStage(path, settings=stage_settings())
     try:
-        opened = stage.draft(f"{TOPIC} 새 컨셉", CONCEPT)
+        opened = stage.draft("정한다", CONCEPT, body=f"{TOPIC} 새 컨셉의 본문")
         assert opened["ok"], opened
         report = opened["result"]["similarity_report"]
         similar = index_nos(report["similar_nos"])

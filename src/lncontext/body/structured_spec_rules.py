@@ -8,6 +8,9 @@ inside the writer's transaction, when a draft opens and again when it is committ
   holds a singular spec;
 * the node's summary and body rendered from the spec fit the store's limits.
 
+A concept spec is also held to what a new write may say (:meth:`ConceptSpec.validate_for_write`), so a draft opened
+before that rule stood is not committed as it was opened; reading a stored row never comes here.
+
 It also gives the rendered summary and body, the citations a spec lays with their roles, and whether a store takes
 structured specs at all: its definition carries the noun stage and its texts are not sealed (a sealed store writes
 its texts through the sealing port, and a spec is plain JSON).
@@ -102,12 +105,16 @@ class StructuredSpecRules:
         self._items = items
 
     def refusals(self, spec: Spec) -> Tuple[Refusal, ...]:
-        """Every refusal of the nodes a spec points at, in argument order."""
+        """What a new write may not say first, then every refusal of the nodes a spec points at, in argument order."""
         found: List[Refusal] = []
         if isinstance(spec, NounSpec):
             if spec.singular_noun_no is not None:
                 found += self._noun_refusals("singular_noun_no", (spec.singular_noun_no,), singular=True)
         else:
+            try:
+                spec.validate_for_write()
+            except StructuredSpecError as wrong:
+                found.append(fix_argument("structured_argument_invalid", wrong.argument_name, expected=str(wrong)))
             found += self._noun_refusals("subject_noun_nos", spec.subject_noun_nos)
             found += self._noun_refusals("object_noun_nos", spec.object_noun_nos)
             found += self._standing_refusals("reason_node_nos", spec.reason_node_nos)

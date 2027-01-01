@@ -263,14 +263,15 @@ def test_a_changed_text_has_another_address() -> None:
     assert guide_address(row) == guide_address({**row, "stage_names": ["결정"]})
 
 
-# The clauses of «Work by role» as dc447fd00 carried them, before the role items moved to references/roles.md.
+# The clauses of «Work by role» as they stood before the role items moved to references/roles.md.
 # Left out: M.060, M.061, M.064, M.068 and M.069, which later decisions changed on purpose, and M.100 to
-# M.102 of «Work that waits», which the move worded again (R.019, R.056, R.063). Every other clause still stands.
+# M.102 of «Work that waits», which the move worded again (R.019, R.115, R.129). Every other clause still stands.
+# The designer's head line (M.066), M.048, M.054, M.067 and M.070 stand in the wording of the two-part guidance.
 _MOVED_CLAUSES: Tuple[Tuple[str, str], ...] = (
-    ('M.048', 'When the person states a decision, test it at once on real paths (empty state, new session, other hosts, size) and raise problems then.'),
+    ('M.048', 'Test a new decision at once on real paths (empty state, new session, other hosts, size) and raise problems then.'),
     ('M.052', '`implementation` is also logical implementation, and `integration` logical proof: work that builds no code (checking an old design against newer work, a thought experiment) still goes behaviour → `implementation` (the propositions the conclusion rests on) → `integration` (their proof from nodes, code and tests) → `reflection`.'),
     ('M.053', 'Never park such a finding in an `idea` for lack of an integration.'),
-    ('M.054', 'When a concept or design proves wrong or newer work overtakes it, close it, not leave it beside the new one: write the analysis down its own chain as far as it reaches (when newer work answers it, each stage under it says how that work answers each part, citing the newer same-stage node; references/shared-work.md), end in an integration or reflection, commit the reconsidered decision or design as a new node citing it, and supersede the old node with it before writing under it (references/changing-records.md).'),  # its two pointers moved with HOW_TO_USE
+    ('M.054', 'When a concept or design proves wrong or newer work overtakes it, close it, not leave it beside the new one, in the order (1) → (2) → (3). (1) Write the analysis down its own chain (when newer work answers it, each stage says how, part by part, citing the newer same-stage node; references/shared-work.md), and end in an integration or reflection. (2) From that, commit the reconsidered decision or design as a new node citing it. (3) With `supersede_node_by_newer_leaf`, supersede the old node with it before writing under it (references/changing-records.md).'),  # its two pointers moved with HOW_TO_USE
     ('M.055', '**Reviewer** — writes `reflection` on checked work under an `integration`.'),
     ('M.056', 'Compare what was built with every decision from the `concept` down (`get_upstream_report` gathers them), not only with the parent.'),
     ('M.057', 'Check only tests the design names as finishing conditions or the implementer added in scope, built and passing; a concept decision missing from the design or the build is the only test requirement.'),
@@ -279,9 +280,9 @@ _MOVED_CLAUSES: Tuple[Tuple[str, str], ...] = (
     ('M.062', 'A risk measurable only after deployment goes in an open same-stage sibling, and the verdict covers what can be checked now.'),
     ('M.063', 'A failure in an area this work does not touch: record it as a reflection on that area; it does not hold this verdict.'),
     ('M.065', "Cases marked as problems in the reviewed chain's `integration` nodes, and problems found in review, go into reflections; design changes are raised from those."),
-    ('M.066', '**Designer** — writes `concept`, `structure`, `behaviour`.'),
-    ('M.067', 'Every design node states, finite and checkable, what it covers, its scope and the condition that finishes it: a `structure` its parts and relations, what it holds and leaves out, and the check that its invariants hold; a `behaviour` its operation, the conditions and inputs it handles and what it does not, and the check that each branch and refusal acts as written; each also recommends the proof strength it needs, such as specified tests.'),
-    ('M.070', 'Narrowing that scope within your own design is yours: commit it now, even when asked to wait for approval.'),
+    ('M.066', '**Designer** — writes `concept`, `structure`, and `behaviour`, completing every design down through `behaviour`.'),
+    ('M.067', 'Every design node states, finite and checkable, what it covers, its scope and the condition that finishes it, and recommends the proof strength it needs, such as specified tests.'),
+    ('M.070', 'Narrowing within your own design is yours: decide and commit directly without waiting for approval.'),
     ('M.071', "Narrowing what a `concept` decided is the person's: ask, and commit no design that narrows it."),
     ('M.072', 'Cite the reflection in `cited_nos`, and in `followed_up_reflection_nos` when the work takes over all of it.'),
     ('M.073', 'An open design leaf overtaken by newer work is on your agenda too: have its chain written as above, then supersede it.'),
@@ -321,35 +322,131 @@ def test_a_product_text_that_names_a_stage_the_store_has_not_is_not_followed() -
 
 # ------------------------------------------------------------------ 컨셉부터 읽는다
 
+# The two parts of the designer's item: how to use ln-context, and the methodology its records are written by.
+_PARTS = ("Part 1) Using ln-context as Designer.", "Part 2) Software Design Methodology.")
+# The most characters the designer's item of the built guidance may hold; raised from 11,500 for
+# the one source file a concept under design may cover.
+_DESIGNER_CHARS_MAX = 11_605
 _FROM_THE_TOP = "a list by time, or a run of recent numbers, only tells which chain moved."
 
 
 @pytest.mark.parametrize("item", [REVIEWER, DESIGNER, IMPLEMENTER], ids=["reviewer", "designer", "implementer"])
 def test_every_role_reads_a_chain_from_its_concept_down(item: str) -> None:
     assert f"Read a chain from its `concept` down: {_FROM_THE_TOP}" in _flat(item)
-    # 설계자에게는 전체를 나누라는 줄이 먼저다.
-    own = 2 if item is DESIGNER else 1
-    assert item.split("\n")[own].startswith("- Read a chain from its `concept` down")
+    # 설계자에게는 Part 1의 한 줄의 첫 문장이고, 다른 두 역할에게는 머리말 바로 다음 줄이다.
+    lines = _part(1).split("\n") if item is DESIGNER else item.split("\n")[1:2]
+    assert len([line for line in lines if line.startswith("- Read a chain from its `concept` down")]) == 1
+
+
+def _part(number: int) -> str:
+    """The lines under one part title of the designer's item, up to the next title."""
+    lines = DESIGNER.split("\n")
+    first, second = (lines.index(f"- **{one}**") for one in _PARTS)
+    return "\n".join(lines[first:second] if number == 1 else lines[second:])
+
+
+def test_the_designer_s_item_is_two_parts_in_order_and_nothing_stands_outside_them() -> None:
+    lines = DESIGNER.split("\n")
+    assert [line for line in lines if line.startswith("- **")] == [f"- **{one}**" for one in _PARTS]
+    assert lines[1] == f"- **{_PARTS[0]}**" and all(line.startswith("- ") for line in lines[1:])
+    # 머리말은 긍정 문장이다.
+    assert lines[0] == "**Designer** — writes `concept`, `structure`, and `behaviour`, completing every design down through `behaviour`."
+    assert not [word for word in (" not ", "never", "without", "n't") if word in lines[0].lower()]
+
+
+def test_the_built_designer_s_item_stays_within_its_size() -> None:
+    """생성물의 설계자 구역 그대로, 자리표시자를 이름으로 바꾸기 전의 글자 수다."""
+    _, designer, _ = role_items(role_guidance())
+    assert designer.startswith("**Designer**") and len(designer) <= _DESIGNER_CHARS_MAX
+
+
+@pytest.mark.parametrize("absent", [("closing",), ("proof",), ("building",), ("building", "proof", "closing")], ids="+".join)
+def test_a_store_without_some_of_the_stages_still_reads_both_whole_part_titles(absent: Tuple[str, ...]) -> None:
+    """줄 필터가 없는 stage 를 부르는 문장을 빼도 두 제목은 온전하고 굵은 표식은 짝이 맞는다."""
+    names = {"decision": ids.CONCEPT_ID, "parts": ids.STRUCTURE_ID, "running": ids.BEHAVIOUR_ID,
+             "building": ids.IMPLEMENTATION_ID, "proof": ids.INTEGRATION_ID, "closing": ids.REFLECTION_ID}
+    missing = [names.pop(one) for one in absent]
+    own = definition_of(("root", "division", "decision", "parts", "running", "building", "proof", "closing"), ids=names)
+    process = own.process_definition()
+    assert not [one for one in missing if process.is_known(one)]
+    said = followed_template(process, ids.CONCEPT_ID)
+    assert not [one for one in missing if "{" + one + "}" in said]
+    assert len(said) < len(followed_template(PRODUCT_DEFINITION.process_definition(), ids.CONCEPT_ID))  # the filter did cut
+    lines = named_text(said, {ids.CONCEPT_ID: "concept", ids.STRUCTURE_ID: "structure", ids.BEHAVIOUR_ID: "behaviour"}).split("\n")
+    assert [line for line in lines if line.startswith("- **")] == [f"- **{one}**" for one in _PARTS]
+    assert [line for line in lines if line.count("**") % 2] == []
+
+
+# What each part carries: its rules, then the five examples a designer learns from (WBS, splitting, a structure, a dense behaviour,
+# and the audits and alignments), by the part each stands in.
+_PART_CLAUSES: Tuple[Tuple[int, str], ...] = (
+    (1, "When a new module or module boundary appears, first divide the `concept` tree to give it a `concept` at the place of its "
+        "responsibility, then write its `structure`."),
+    (1, "define each thing a decision speaks of with `create_noun_draft`, singular and plural separately"),
+    (1, "Write each `concept` with `create_concept_draft` as one sentence: subject nouns, one single-word verb, optional "
+        "objects, required reason, premises (facts or nodes) and `source_text`."),
+    (1, "`ln-context provides long-term memory to agents` → `Long-term memory uses semantic vector search` → `Semantic vector search "
+        "is served through MCP` → `MCP server connects over stdio`."),
+    (1, "`Semantic embedding model is called remotely` stands beside the third, and `MCP server connects over TCP` beside the fourth."),
+    (1, "the object `MCP server`, operation `connects` and argument `stdio`."),
+    (1, "When you add or change a part, state or invariant inside an existing module, write or supersede its `structure` before "
+        "the `behaviour`."),
+    (1, "Divide a `structure` that would hold more `behaviour` nodes than a parent may."),
+    (1, "a lease `behaviour` over the limit becomes `open`, `renew`, `release` and `timeout`"),
+    (1, "`later` sets it aside: its chain may close and it stays open; `now` or `normal` holds the chain until new work takes it over."),
+    (1, "Deferring a `decision_unmet` one is the person's: ask."),
+    (1, "Cite the tests the reviewer added within the concept."),
+    (1, "decide and commit directly without waiting for approval."),
+    (1, "in the order (1) → (2) → (3)."),
+    (1, "Order the work by priority and `defer_node_until`, and ask the person when `designer_asking_policy` says."),
+    (1, "Example audit: a `reflection` says `release never clears the lock`"),
+    (1, "(3) supersede #200 with #206, naming #205 in `reason_no`, before writing under #206."),
+    (1, "Example manual test: an `integration` with the person as `author_text`"),
+    (2, "redesign the structure or boundary so that it cannot arise in the same use case"),
+    (2, "one thin seam and one-way dependency (constraint to feature), so that the core compiles and runs without them."),
+    (2, "State module boundaries: files, public functions and dependency direction."),
+    (2, "into one catalog and grow only there."),
+    (2, "lock it with construction checks and gate tests."),
+    (2, "`stdio_transport` ← `fallback_notice_wrapper` ← `notice_catalog`"),
+    (2, "Only the wrapper depends on the others, so `stdio_transport` compiles and runs without it."),
+    (2, "A retry state in the wrapper updates this `structure`; `tcp_transport` is a new module, so divide the `concept` first."),
+    (2, "Bad: `When the spool fails, show a warning and clean it up later.` Good: when an answer exceeds the inline size limit and "
+        "`write_spool` raises `OSError`, the server sends it whole inline, stores `warning_notice` in `_pending[session_id]`"),
+    (2, "Test a new decision at once on real paths"),
+    (2, "through three lenses, technical prerequisites, scope and quality"),
+    (2, "State at most 3 core prohibitions"),
+    (2, "Treat only agreed decisions as SSOT"),
+    (2, "Never declare impossibility from failed experiments without theoretical proof"),
+    (2, "Keep repository documents to rules, manuals, generated artifacts and probe inputs, not diaries"),
+    (2, "choose an LRU limit of 64, a common bound, and write it with its reason in the `behaviour` without asking."),
+    (2, "Example debate: for keeping audit logs 30 days or indefinitely, show what each costs"),
+    (2, "supersede #120 only after the person confirms."),
+)
+
+
+def test_each_part_carries_its_own_rules_and_examples_and_the_declaration_brings_them(stage: SurfaceStage) -> None:
+    said = _flat(str(_text(_set(stage, "designer"))))
+    assert [(n, one) for n, one in _PART_CLAUSES if one not in _flat(_part(n)) or one in _flat(_part(3 - n)) or one not in said] == []
+    assert [one for _, one in _PART_CLAUSES[:-1] for other in (REVIEWER, IMPLEMENTER) if one in _flat(other)] == []
 
 
 def test_the_designer_reads_what_a_reflection_stands_on_before_designing_from_it() -> None:
     said = _flat(DESIGNER)
     assert (
-        "Before you design from a `reflection`, or say what should change because of it, read in this context the `concept` "
-        "and the designs it stands on; `get_nodes` gives them with it."
+        "Before you design from a `reflection`, or say what it changes, read in this context with `get_nodes` the `concept` "
+        "and the designs it stands on."
     ) in said
-    assert "Say what an existing decision or design holds only from a sentence of it you have read in this context." in said
+    assert "Say what a decision or design holds only from a sentence you have read in this context." in said
     assert (
-        "A reviewer's `reflection` can contain false claims, misreadings, or fabricated findings: never take its claims at "
-        "face value; inspect the code, tests, logs, and existing records directly and reinterpret the finding as the "
-        "designer before deciding what, if anything, should change."
+        "A reviewer's `reflection` can contain false claims, misreadings, or fabricated findings: check the code, "
+        "tests, logs and records directly and reinterpret it as the designer before deciding what, if anything, changes."
     ) in said
     assert said.index("Before you design from a") < said.index("A reviewer's `reflection` can contain false claims")
     assert said.index("A reviewer's `reflection` can contain false claims") < said.index(
         "Every reflection without a verdict is on your agenda"
     )
     for other in (REVIEWER, IMPLEMENTER):
-        assert "Before you design from a" not in other and "Say what an existing decision" not in other
+        assert "Before you design from a" not in other and "Say what a decision or design holds" not in other
         assert "false claims, misreadings, or fabricated findings" not in other
 
 
@@ -357,20 +454,76 @@ def test_the_declaration_of_the_designer_warns_to_verify_and_reinterpret_reviewe
     stage.new_reading_context()
     said = _flat(str(_text(_set(stage, "designer"))))
     assert "A reviewer's `reflection` can contain false claims, misreadings, or fabricated findings" in said
-    assert "reinterpret the finding as the designer" in said
+    assert "reinterpret it as the designer" in said
 
 
 def test_the_designer_eliminates_exception_cases_by_root_cause_redesign(stage: SurfaceStage) -> None:
     clause = (
-        "Aim for practical, root-cause solutions: before adding branches or guards for an edge or exception case, "
-        "redesign the structure or boundary so that the case cannot arise in the same use case, reserving explicit "
-        "error handling for genuinely unavoidable external failures."
+        "Solve the root cause: before adding branches for an exception case, redesign the structure or boundary so that it "
+        "cannot arise in the same use case, and handle explicitly only unavoidable external failures."
     )
     assert clause in _flat(DESIGNER)
     for other in (REVIEWER, IMPLEMENTER):
-        assert "Aim for practical, root-cause solutions" not in other
+        assert "Solve the root cause" not in other
     stage.new_reading_context()
     assert clause in _flat(str(_text(_set(stage, "designer"))))
+
+
+def test_the_designer_and_the_implementer_record_a_person_s_manual_test_as_an_integration(stage: SurfaceStage) -> None:
+    """설계자의 글은 짧은 문면이다."""
+    clauses = {
+        "designer": (
+            "Record what a person found by trying the work by hand or on screen as an `integration` under the `implementation` "
+            "tried, with that person as `author_text` even when an agent writes it: what was tried, on which commit or "
+            "deployment, and what was seen.",
+            "A new `concept` or a problem `integration` that comes out of it cites it.",
+        ),
+        "implementer": (
+            "Record what a person found by trying the work themselves (looking at the screen, using it by hand) as an "
+            "`integration` under the `implementation` that was tried, with that person as `author_text` even when an agent "
+            "writes it down: what was tried, on which commit or deployment, and what was seen.",
+            "A new `concept` or a problem `integration` that comes out of it cites that manual-test `integration`.",
+        ),
+    }
+    for role, own in clauses.items():
+        stage.new_reading_context()
+        said = _flat(str(_text(_set(stage, role))))
+        assert all(clause in said for clause in own), role
+        assert not [clause for clause in own if clause in _flat(REVIEWER)]
+
+
+# The reviewer's audit of a concept against the person's words, with the stages by placeholder.
+_AUDIT = ("- Audit each `{concept}` against its `source_text`: if `verb_text`, `reason_text`, qualifiers or premises smuggle "
+          "unagreed design details, library versions, internal APIs or escape hatches beyond the person's stated decision, "
+          "record it as an open `{reflection}` without a verdict.")
+# The audit of how wide the concept over a structure is; it follows the one above.
+_FILE_AUDIT = ("- Audit that the `{concept}` a `{structure}` stands under covers at most one source file (excluding its tests, generated "
+               "outputs and module registration); if it spans multiple source files without dividing into child `{concept}` "
+               "nodes, record an open `{reflection}` without a verdict.")
+
+
+def test_only_the_reviewer_audits_a_concept_and_the_declaration_brings_both_audits(stage: SurfaceStage) -> None:
+    reviewer, designer, implementer = role_items(role_guidance())
+    assert [line for line in reviewer.split("\n") if line.startswith("- Audit ")] == [_AUDIT, _FILE_AUDIT]
+    assert "- Audit " not in designer and "- Audit " not in implementer
+    said = str(_text(_set(stage, "reviewer"))).split("\n")
+    assert _with_names(_AUDIT) in said and _with_names(_FILE_AUDIT) in said
+
+
+def test_the_audits_speak_the_stage_names_of_the_store(tmp_path: Path) -> None:
+    renamed = {ids.CONCEPT_ID: "결정문", ids.STRUCTURE_ID: "구조문", ids.REFLECTION_ID: "반성문"}
+    stages = tuple(replace(one, name=renamed.get(one.stage_id, one.name)) for one in PRODUCT_DEFINITION.stages)
+    closer = RoleRecord("role_closer0000", "closer", (ids.REFLECTION_ID,), (), ())
+    stage = SurfaceStage(
+        str(tmp_path / "renamed.sqlite3"), initial_definition=replace(PRODUCT_DEFINITION, stages=stages, roles=(closer,)),
+        declared_roles=(),
+    )
+    try:
+        said = str(_text(_set(stage, "closer"))).split("\n")
+    finally:
+        stage.close()
+    for audit in (_AUDIT, _FILE_AUDIT):
+        assert audit.replace("{concept}", "결정문").replace("{structure}", "구조문").replace("{reflection}", "반성문") in said
 
 
 def test_all_roles_keep_core_simple_and_separate_layers_by_role_and_concern(stage: SurfaceStage) -> None:
@@ -383,9 +536,8 @@ def test_all_roles_keep_core_simple_and_separate_layers_by_role_and_concern(stag
         ),
         "designer": (
             DESIGNER,
-            "Keep the core that implements the essential concept minimal and simple, separating exception handling "
-            "and auxiliary responsibilities into upper layers so objects and layers are cleanly divided by role and "
-            "concern rather than accumulating branches inside the core.",
+            "Keep the core of the essential concept simple, with exception handling and auxiliary work in upper layers and "
+            "objects divided by role and concern.",
         ),
         "implementer": (
             IMPLEMENTER,
@@ -425,51 +577,48 @@ def test_every_guide_of_a_template_but_the_division_says_it(name: str) -> None:
 # ------------------------------------------------------------------ 설계의 밀도와 크기
 
 _DENSITY = (
-    "Write a design in enough detail that the implementer has nothing to interpret: what it acts on, the names and texts a "
-    "caller sees, the values, the order, what each condition and input leads to, every refusal and what it returns, and what "
-    "stays as it is.",
-    "A sentence that can be built in two ways that act differently is not finished: write which.",
+    "A `behaviour` specifies how those parts connect and run, leaving the implementer nothing to interpret: what it acts on, the "
+    "conditions and inputs it handles and does not, what each leads to, the names and texts a caller sees, the values, the order, "
+    "every refusal and what it returns, the state transitions, who enters and who clears every state or lock, with the command "
+    "that clears it, how it crosses the existing commands, its failure and recovery paths, what stays as it is, and the check "
+    "that each branch and refusal acts as written.",
+    "One that restates its `structure` in compressed form, leaves those crossings empty or can be built in two ways that act "
+    "differently is not finished.",
     "How the code is laid out inside a module is the implementer's.",
-    "Name each thing so that a newcomer can tell from the name alone what it is and what sets it apart from others like it.",
-    "Name an operation by its verb, its object and the condition that sets it apart.",
-    "Call the same object by the same word in every name.",
+    "Name each thing so that its name alone tells a newcomer what it is and what sets it apart.",
+    "Name an operation by its verb, object and distinguishing condition.",
+    "Use one word for one object in every name.",
     "If an argument would choose between two kinds of work, make two operations.",
-    "Use the standard terms of the field, not words known only in this project.",
-    "A name may be as long as it needs to be.",
+    "Use the field's standard terms, not project-only words.",
+    "A name may be as long as it needs.",
 )
 _SIZE = (
-    "That is why a design has two stages: a `structure` describes the parts within its `concept`, and each `behaviour` takes "
-    "one operation, small enough to be written out in full in one node.",
-    "When it does not fit, divide the `behaviour` rather than leave detail out, and divide the `structure` when it would hold "
-    "more of them than a parent may.",
-    "A body over its limit may hold more than one item: do not shorten it, give each item a node of its own.",
+    "Each `behaviour` takes one operation, written out in full in one node.",
+    "A body over its limit may hold more than one item: divide it by command, crossing or item instead of compressing it or "
+    "dropping detail.",
 )
 
-_WHOLE = (
-    "You are the architect: above all keep the conceptual integrity of the whole.",
-    "Divide the whole by responsibility into modules, and say of each what it is responsible for, what it offers the others and "
-    "which way it depends.",
-    "Concepts are structured too: a child `concept` is one part its parent `concept` is divided into, in more detail or more "
-    "concretely, and the division is made before anything is written in it.",
-    "A decision without a place, or concepts that form a line, means the concepts have not been classified into modules: "
-    "classify them first.",
-    "Put each decision where its responsibility is, not after the one it was said after, nor with what it resembles or where "
-    "there is room.",
-    "A `structure` stands under a `concept` that is one module, and describes the structure of that one only.",
+_CLASSIFY = (
+    "A child `concept` is one part its parent is divided into, in more detail or more concretely.",
+    "A decision without a place, or concepts that form a line, are not yet classified into modules: classify them first.",
+    "Put each decision where its responsibility is, not by when it was said, what it resembles or where there is room.",
 )
+_WHOLE = (
+    "Above all keep the conceptual integrity of the whole.",
+    "Divide it by responsibility into modules, and say what each owns, offers the others and depends on.",
+)
+_ONE_SOURCE_FILE = ("A `structure` stands under a `concept` of at most one source file (excluding its tests, generated outputs and "
+                    "module registration) and describes that one only; divide wider work into child `concept`s first.")
 
 
 _OPEN = (
-    "When the `concept` leaves something open, search the internet and earlier research where you can and choose on your best "
-    "effort the typical best practice of commercial products in the field.",
-    "When the field itself argues over it, as a policy or a direction, it is the person's: show them the choices compared, with "
-    "what conflicts between them.",
-    "When it is so new that there is neither a typical practice nor a debate in the field, with nothing on the internet and no "
-    "earlier research, it is frontier research: talk it through with the person to break new ground together.",
-    "When your own designs conflict, between two or with an earlier one, show the person a comparison of which to put first.",
-    "When a design or a new decision would change what the person decided earlier, say what changes and ask them to confirm "
-    "that the earlier decision should change this way, not as one of two equal choices; once they confirm, supersede the "
-    "earlier decision with the new one.",
+    "When the `concept` leaves something open, search the internet and earlier research and settle it yourself by typical "
+    "commercial best practice.",
+    "When the field itself argues over it, as policy or direction, it is the person's: compare the choices and their conflicts.",
+    "When the field has neither a typical practice nor a debate, it is frontier research: break new ground with the person.",
+    "When your own designs conflict, between two or with an earlier one, compare for the person which comes first.",
+    "When a design or new decision would change what the person decided earlier, say what changes and ask them to confirm it, "
+    "not as one of two equal choices, and supersede it once they confirm.",
 )
 _OPEN_OF_A_STAGE = (
     "leaves something open, the internet and earlier research are searched where that can be done, and the typical best practice "
@@ -484,17 +633,22 @@ _OPEN_OF_A_STAGE = (
 )
 
 
-def test_the_designer_is_first_told_to_divide_the_whole() -> None:
-    """설계자 글의 첫 목록 줄이고 여섯 문장이 이 차례이며, 다른 역할의 글에는 없다."""
-    assert f"**Designer** — writes `concept`, `structure`, `behaviour`. - {' '.join(_WHOLE)} - Read a chain from" in _flat(DESIGNER)
-    assert not [one for one in _WHOLE for other in (REVIEWER, IMPLEMENTER) if one in _flat(other)]
+def test_the_designer_classifies_first_in_part_1_and_divides_the_whole_first_in_part_2() -> None:
+    """Part 1은 모듈의 분류로, Part 2는 전체의 통일성과 분해로 시작하며, 다른 역할의 글에는 없다."""
+    first, second = _flat(_part(1)), _flat(_part(2))
+    assert first.startswith(f"- **{_PARTS[0]}** - When a new module or module boundary appears,")
+    assert f"then write its `structure`. {' '.join(_CLASSIFY)} - " in first and _ONE_SOURCE_FILE in first
+    assert second.startswith(f"- **{_PARTS[1]}** - {' '.join(_WHOLE)} - ")
+    own = (*_CLASSIFY, _ONE_SOURCE_FILE, *_WHOLE)
+    assert not [one for one in own for other in (REVIEWER, IMPLEMENTER) if one in _flat(other)]
     # 이 줄은 사람에게 보이라고 하지 않는다.
-    assert "person" not in " ".join(_WHOLE)
+    assert "person" not in " ".join(own)
 
 
-def test_the_declaration_of_the_designer_brings_the_whole_first(stage: SurfaceStage) -> None:
+def test_the_declaration_of_the_designer_brings_them_in_that_order(stage: SurfaceStage) -> None:
     said = _flat(str(_text(_set(stage, "designer"))))
-    assert said.index(" ".join(_WHOLE)) < said.index("Every design node states")
+    places = [said.index(one) for one in (" ".join(_CLASSIFY), _ONE_SOURCE_FILE, " ".join(_WHOLE), "Every design node states")]
+    assert places == sorted(places)
 
 
 def test_no_text_leaves_the_division_into_modules_to_a_structure_or_a_generation_to_a_version_alone() -> None:
@@ -530,9 +684,9 @@ def test_every_text_on_the_relation_of_concepts_speaks_of_parent_and_child() -> 
 
 
 def test_the_designer_settles_by_best_practice_and_puts_policies_and_conflicts_to_the_person() -> None:
-    """크기의 줄 바로 다음의 한 줄이고 네 문장이 이 차례다."""
+    """Part 2에서 먼저 살펴보라는 줄 다음의 한 줄이고 다섯 문장이 이 차례다."""
     said = _flat(DESIGNER)
-    assert f"{_SIZE[-1]} - {' '.join(_OPEN)} - Before you design from a" in said
+    assert f"say why in one line. - {' '.join(_OPEN)} - Settle these in dependency order" in _flat(_part(2))
     assert not [one for one in _OPEN for other in (REVIEWER, IMPLEMENTER) if one in _flat(other)]
     # 빈자리와 best practice 를 나란한 두 조건으로 쓴 옛 문장과, 무엇에 걸리는지 흐리던 찾기의 문장과 첫 문장에 이어지지
     # 않던 둘째 문장은 어느 글에도 없다.
@@ -546,7 +700,7 @@ def test_the_designer_settles_by_best_practice_and_puts_policies_and_conflicts_t
         "Until they decide, commit no design", "When decisions conflict", "or when decisions conflict",
     ):
         assert not [one for one in texts if old in one], old
-    # 상충의 비교안은 설계자의 설계 사이의 것이고, 결정을 바꾸면 그 변경의 확인을 받는다.
+    # 상충의 비교안은 설계자의 설계 사이의 것이고, 사람의 결정을 바꾸면 그 변경의 확인을 받는다.
     # 컨셉을 좁히는 것을 묻는 조항은 그대로다.
     assert "Narrowing what a `concept` decided is the person's: ask, and commit no design that narrows it." in said
 
@@ -567,9 +721,9 @@ def test_the_installer_help_says_where_the_asking_policy_is_and_what_its_values_
 
 
 def test_the_designer_writes_densely_and_takes_one_operation_at_a_time() -> None:
-    """이 문장들이 이 차례로, 범위 조항 뒤와 반성 조항 앞에 이어져 선다."""
+    """크기의 문장은 Part 1의 반성 조항 앞에, 밀도와 이름의 문장은 Part 2의 범위 조항 뒤에 이어져 선다."""
     said = _flat(DESIGNER)
-    assert f"{' '.join(_DENSITY)} - {' '.join(_SIZE)}" in said
+    assert f"- {' '.join(_DENSITY[:3])} - {' '.join(_DENSITY[3:])} - " in _flat(_part(2)) and " ".join(_SIZE) in _flat(_part(1))
     assert said.index("Every design node states") < said.index(_DENSITY[0])
     assert said.index(_SIZE[-1]) < said.index("Before you design from a")
 

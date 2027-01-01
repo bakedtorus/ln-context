@@ -29,6 +29,7 @@ from typing import Any, Dict, Iterator, List, Optional
 
 import pytest
 from codex_meta_material import recorded_codex_meta
+from concept_sentence import concept_verb_parts
 
 from lncontext.body.corpus_assembly import MEASURED_DIMENSION
 from lncontextservice.surface.session_state import SessionKey, SessionStateFile
@@ -250,7 +251,8 @@ def _write_noun(host: _Host, term: str, agent: Optional[str]) -> int:
 def _write_concept(host: _Host, summary: str, subject: int, parent: int, agent: Optional[str]) -> int:
     """concept 하나 — concept 의 초안은 그 전용 문으로 연다."""
     drafted = host.call("create_concept_draft", {
-        "subject_noun_nos": [subject], "verb_text": summary, "reason_text": f"{summary} — {QUERY}",
+        "subject_noun_nos": [subject], **concept_verb_parts(summary),
+        "source_text": "시험 결정", "reason_text": f"{summary} — {QUERY}",
         "parent_no": parent,
     }, agent)
     committed = host.call("commit_draft", {**drafted["result"]["commit_calls"]["commit_draft"]["arguments"]}, agent)

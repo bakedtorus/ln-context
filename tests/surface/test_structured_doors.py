@@ -18,6 +18,26 @@ from surface_stage import CONCEPT, GENERATION, SurfaceStage
 from lncontext.body.schema import ROOT_ITEM_NO
 
 NOUN = "noun"
+# The verb a concept of haf-rif-1 was really written with, and a premise sentence made up for this test.
+POLLUTED_VERB = ("직접 수행하며 외부 포트를 열어 각 구성요소를 배선하고 외부 릴레이 클라이언트·고립 내장 모드의 "
+                 "이분법을 제거한다")
+PREMISES = ["외부 릴레이는 이미 배포되어 있다"]
+# What a new concept may not say: the change to a sound payload, and the argument the refusal names.
+# ``None`` takes the argument out.
+LAUNDERED: Tuple[Tuple[Dict[str, Any], str], ...] = (
+    ({"verb_text": POLLUTED_VERB}, "verb_text"),
+    ({"verb_text": POLLUTED_VERB, "assumption_texts": PREMISES}, "verb_text"),
+    ({"assumption_texts": ["  "]}, "assumption_texts"),
+    ({"source_text": None}, "source_text"),
+    ({"source_text": "   "}, "source_text"),
+    ({"verb_text": "배선하고 제거한다"}, "verb_text"),
+    ({"verb_text": "opens and wires"}, "verb_text"),
+    ({"verb_text": "연다,배선한다"}, "verb_text"),
+    # Blanks around the verb, and the marks a list of punctuation let through.
+    ({"verb_text": "\n취소한다\n"}, "verb_text"),
+    ({"verb_text": "  연결한다  "}, "verb_text"),
+    *(({"verb_text": f"읽고{mark}쓴다"}, "verb_text") for mark in "…ㆍ‧･|~_―／＋＆．。\"'《》\u200b\u2060"),
+)
 
 
 @pytest.fixture()
@@ -140,8 +160,7 @@ def test_a_concept_of_many_subjects_and_no_object_lays_its_spec_and_role_citatio
     buyer, seller, rule = stage.noun("구매자"), stage.noun("판매자"), stage.noun("규칙")
     premise = int(stage.plant("거래는 서로 약속한다", CONCEPT)["result"]["node_no"])
     opened = stage.concept_draft([buyer, seller], "합의한다", "둘이 함께 정해야 거래가 선다",
-                                 reason_node_nos=[premise], assumption_texts=["둘 다 연락된다"],
-                                 assumption_node_nos=[rule])
+                                 reason_node_nos=[premise], assumption_node_nos=[rule])
     assert opened["ok"], opened
     result = opened["result"]
     assert set(result["commit_calls"]) == {"commit_draft", "modify_and_commit_concept_draft"}
@@ -166,7 +185,8 @@ def test_an_edited_concept_commit_renders_its_object(stage: SurfaceStage) -> Non
     opened = stage.concept_draft([buyer], "산다", "필요해서")["result"]
     committed = stage.write.modify_and_commit_concept_draft({
         "draft_no": opened["draft_no"], "parent_no": stage.generation(), "subject_noun_nos": [buyer],
-        "verb_text": "주문한다", "object_noun_nos": [goods], "reason_text": "필요해서 미리"})
+        "verb_text": "주문한다", "object_noun_nos": [goods], "reason_text": "필요해서 미리",
+        "source_text": "시험 결정"})
     assert committed["ok"], committed
     node = int(committed["result"]["node_no"])
     assert _item(stage, node)["summary_text"] == "구매자 주문한다 물건"
@@ -180,7 +200,7 @@ def test_an_edited_concept_commit_renders_its_object(stage: SurfaceStage) -> Non
     ({"assumption_node_nos": [9999]}, "node_absent", "assumption_node_nos"),
     ({"reason_node_nos": [9999]}, "node_absent", "reason_node_nos"),
     ({"subject_noun_nos": "twice"}, "structured_argument_invalid", "subject_noun_nos"),
-    ({"verb_text": "가" * 130}, "structured_text_too_long", "verb_text"),
+    ({"verb_text": "가" * 130}, "structured_argument_invalid", "verb_text"),
     ({"verb_text": "   "}, "arg_blank", "verb_text"),
     ({"assumption_texts": ["  "]}, "structured_argument_invalid", "assumption_texts"),
 ])
@@ -203,6 +223,194 @@ def test_a_concept_without_a_reason_is_refused_by_its_shape(stage: SurfaceStage)
     fault = _fault(stage.write.create_concept_draft({"parent_no": stage.generation(), "subject_noun_nos": [buyer],
                                                      "verb_text": "산다"}))
     assert (fault["code"], fault["argument_name"]) == ("FIX_ARGUMENT", "reason_text"), fault
+
+
+def test_both_concept_doors_take_premise_sentences_and_premise_nodes_together(stage: SurfaceStage) -> None:
+    """선행 사실은 문장으로도 노드로도 적고, 한정어는 동사 밖에 선다."""
+    buyer, rule = stage.noun("구매자"), stage.noun("규칙")
+    parts = {"assumption_texts": PREMISES, "assumption_node_nos": [rule], "verb_qualifier_texts": ["결제 전에만"]}
+    kept = stage.concept_draft([buyer], "산다", "필요해서", **parts)
+    assert kept["ok"], kept
+    unchanged = stage.write.commit_draft({"draft_no": kept["result"]["draft_no"], "parent_no": stage.generation()})
+    opened = stage.concept_draft([buyer], "판다", "남아서")
+    edited = stage.write.modify_and_commit_concept_draft({
+        "draft_no": opened["result"]["draft_no"], "parent_no": stage.generation(), "subject_noun_nos": [buyer],
+        "verb_text": "되판다", "reason_text": "남아서", "source_text": "시험 결정", **parts})
+    for committed, verb in ((unchanged, "산다"), (edited, "되판다")):
+        assert committed["ok"], committed
+        node = int(committed["result"]["node_no"])
+        item = _item(stage, node)
+        spec = item["concept_spec"]
+        assert f"Assumption: {PREMISES[0]}\nAssumption nodes: [{rule}]" in item["body_text"]
+        assert spec["verb_text"] == verb and {name: spec[name] for name in parts} == parts
+        assert _roles(stage, node) == sorted([(buyer, "subject_noun"), (rule, "assumption")])
+
+
+@pytest.mark.parametrize("verb", ["취소한다", "stores", "pre-sign", "re-exports"])
+def test_the_verb_stands_in_the_node_as_it_was_sent_on_one_line(stage: SurfaceStage, verb: str) -> None:
+    """두 문이 확정한 node 의 동사·요지·본문은 보낸 한 단어 그대로다."""
+    buyer, parent = stage.noun("구매자"), stage.generation()
+    kept = stage.concept_draft([buyer], verb, "필요해서")["result"]["draft_no"]
+    unchanged = stage.write.commit_draft({"draft_no": kept, "parent_no": parent})
+    opened = stage.concept_draft([buyer], "산다", "남아서")["result"]["draft_no"]
+    edited = stage.write.modify_and_commit_concept_draft({
+        "draft_no": opened, "parent_no": parent, "subject_noun_nos": [buyer], "verb_text": verb,
+        "reason_text": "필요해서", "source_text": "시험 결정"})
+    for committed in (unchanged, edited):
+        assert committed["ok"], committed
+        item = _item(stage, int(committed["result"]["node_no"]))
+        assert (item["concept_spec"]["verb_text"], item["summary_text"]) == (verb, f"구매자 {verb}")
+        assert item["body_text"] == f"Subject: 구매자 [{buyer}]\nVerb: {verb}\nReason: 필요해서\nSource: 시험 결정"
+
+
+def _laundered(sound: Dict[str, Any], change: Dict[str, Any]) -> Dict[str, Any]:
+    return {name: value for name, value in {**sound, **change}.items() if value is not None}
+
+
+def _nodes(stage: SurfaceStage) -> Tuple[Any, ...]:
+    return (_rows(stage, "SELECT item_no, MAX(ordinal) FROM item_revision GROUP BY item_no ORDER BY item_no"),
+            _rows(stage, "SELECT * FROM item_structured_spec ORDER BY 1, 2"),
+            _rows(stage, "SELECT COUNT(*) FROM citation"))
+
+
+@pytest.mark.parametrize("change, argument", LAUNDERED)
+def test_a_new_concept_that_launders_a_decision_spends_no_number(stage: SurfaceStage, change: Dict[str, Any],
+                                                                 argument: str) -> None:
+    sound = {"parent_no": stage.generation(), "subject_noun_nos": [stage.noun("구매자")], "verb_text": "산다",
+             "reason_text": "필요해서", "source_text": "사람: «산다»"}
+    before, nodes = _reservations(stage), _nodes(stage)
+    fault = _fault(stage.write.create_concept_draft(_laundered(sound, change)))
+    assert (fault["code"], fault["argument_name"]) == ("FIX_ARGUMENT", argument), fault
+    assert fault.get("manual_text"), fault
+    assert (_reservations(stage), _nodes(stage)) == (before, nodes)
+    # The same call without the fault opens.
+    assert stage.write.create_concept_draft(sound)["ok"]
+
+
+@pytest.mark.parametrize("change, argument", LAUNDERED)
+def test_an_edited_commit_that_launders_a_decision_leaves_the_draft_open(stage: SurfaceStage, change: Dict[str, Any],
+                                                                         argument: str) -> None:
+    buyer = stage.noun("구매자")
+    draft_no = stage.concept_draft([buyer], "산다", "필요해서", source_text="사람: «산다»")["result"]["draft_no"]
+    sound = {"draft_no": draft_no, "parent_no": stage.generation(), "subject_noun_nos": [buyer], "verb_text": "주문한다",
+             "reason_text": "필요해서 미리", "source_text": "사람: «주문한다»"}
+    before, nodes = _reservations(stage), _nodes(stage)
+    fault = _fault(stage.write.modify_and_commit_concept_draft(_laundered(sound, change)))
+    assert (fault["code"], fault["argument_name"]) == ("FIX_ARGUMENT", argument), fault
+    assert (_reservations(stage), _nodes(stage)) == (before, nodes)
+    # The draft is still the one that was opened, and commits under its own number.
+    committed = stage.write.commit_draft({"draft_no": draft_no, "parent_no": stage.generation()})
+    assert committed["ok"] and committed["result"]["node_no"] == draft_no, committed
+    spec = _item(stage, draft_no)["concept_spec"]
+    assert (spec["verb_text"], spec["source_text"], spec["assumption_texts"]) == ("산다", "사람: «산다»", [])
+
+
+def _lay_as_before_the_rules(path: str, draft_no: int, change: Dict[str, Any]) -> None:
+    """Write *change* over the spec the draft's ``opened`` event holds: the row a server before the write rules laid.
+
+    The door no longer opens such a draft, so the test builds the row itself. Nothing of the product is altered.
+    """
+    connection = sqlite3.connect(path)
+    try:
+        with connection:
+            (text,) = connection.execute("SELECT payload FROM reservation_event WHERE res_no = ? AND kind = 'opened'",
+                                         (draft_no,)).fetchone()
+            payload = json.loads(text)
+            spec = {**json.loads(payload["structured_spec"]["spec_json"]), **change}
+            payload["structured_spec"]["spec_json"] = json.dumps(spec, sort_keys=True, ensure_ascii=False)
+            connection.execute("UPDATE reservation_event SET payload = ? WHERE res_no = ? AND kind = 'opened'",
+                               (json.dumps(payload, ensure_ascii=False), draft_no))
+    finally:
+        connection.close()
+
+
+def _mend(stage: SurfaceStage, draft_no: int, parent: int, noun: int, *, restarted: bool = False) -> None:
+    """The refused draft is still open and its own door commits it with a sound spec.
+
+    A server that did not open the draft shows its neighbours first and asks for the same call once more.
+    """
+    call = {"draft_no": draft_no, "parent_no": parent, "subject_noun_nos": [noun], "verb_text": "주문한다",
+            "reason_text": "필요해서 미리", "source_text": "사람: «주문한다»"}
+    if restarted:
+        assert _fault(stage.write.modify_and_commit_concept_draft(call))["code"] == "RETRY_SAME"
+    committed = stage.write.modify_and_commit_concept_draft(call)
+    assert committed["ok"] and committed["result"]["node_no"] == draft_no, committed
+    spec = _item(stage, draft_no)["concept_spec"]
+    assert (spec["verb_text"], spec["source_text"], spec["assumption_texts"]) == ("주문한다", "사람: «주문한다»", [])
+
+
+_BEFORE_THE_RULES = pytest.mark.parametrize("change, argument", [
+    ({"source_text": None}, "source_text"),
+    ({"verb_text": POLLUTED_VERB}, "verb_text"),
+    ({"verb_text": "지우고 만든다"}, "verb_text"),
+    ({"verb_text": "연다,배선한다"}, "verb_text"),
+    ({"assumption_texts": PREMISES, "source_text": None, "verb_text": POLLUTED_VERB}, "source_text"),
+])
+
+
+@_BEFORE_THE_RULES
+def test_a_draft_laid_before_the_rules_is_not_committed_as_it_was_opened(tmp_path: Path, change: Dict[str, Any],
+                                                                         argument: str) -> None:
+    """commit_draft 는 명세를 싣지 않으므로 초안 장부의 명세가 확정에서 다시 판정된다."""
+    path = str(tmp_path / "before.db")
+    stage = SurfaceStage(path)
+    try:
+        stage.declare("designer")
+        buyer, parent = stage.noun("구매자"), stage.generation()
+        draft_no = int(stage.concept_draft([buyer], "산다", "필요해서")["result"]["draft_no"])
+        _lay_as_before_the_rules(path, draft_no, change)
+        before, nodes = _reservations(stage), _nodes(stage)
+        for _ in range(2):  # a refusal leaves the draft as it was, so the same call is refused the same way
+            fault = _fault(stage.write.commit_draft({"draft_no": draft_no, "parent_no": parent}))
+            assert (fault["code"], fault.get("argument_name")) == ("FIX_ARGUMENT", argument), fault
+            assert str(fault["expected"]).startswith(f"{argument} "), fault
+        assert (_reservations(stage), _nodes(stage)) == (before, nodes)
+        _mend(stage, draft_no, parent, buyer)
+    finally:
+        stage.close()
+
+
+@_BEFORE_THE_RULES
+def test_such_a_draft_met_after_a_restart_goes_to_its_own_door(tmp_path: Path, change: Dict[str, Any],
+                                                               argument: str) -> None:
+    """재기동 뒤의 서버는 초안의 글을 들고 있지 않아 명세보다 먼저 제 문을 가리킨다 — 확정되지 않는 것은 같다."""
+    path = str(tmp_path / "restarted.db")
+    opened = SurfaceStage(path)
+    try:
+        opened.declare("designer")
+        buyer, parent = opened.noun("구매자"), opened.generation()
+        draft_no = int(opened.concept_draft([buyer], "산다", "필요해서")["result"]["draft_no"])
+    finally:
+        opened.close()
+    _lay_as_before_the_rules(path, draft_no, change)
+    after = SurfaceStage(path)
+    try:
+        after.declare("designer")
+        before, nodes = _reservations(after), _nodes(after)
+        fault = _fault(after.write.commit_draft({"draft_no": draft_no, "parent_no": parent}))
+        assert (fault["code"], fault["tool"], fault["arguments"]) == (
+            "USE_OTHER_TOOL", "modify_and_commit_concept_draft", {"draft_no": draft_no}), (argument, fault)
+        assert (_reservations(after), _nodes(after)) == (before, nodes)
+        _mend(after, draft_no, parent, buyer, restarted=True)
+    finally:
+        after.close()
+
+
+def test_a_sound_draft_laid_the_same_way_commits_unchanged(tmp_path: Path) -> None:
+    """위 시험의 대조 — 같은 길로 장부에 놓인 명세가 규칙에 맞으면 commit_draft 가 그대로 확정한다."""
+    path = str(tmp_path / "sound.db")
+    stage = SurfaceStage(path)
+    try:
+        stage.declare("designer")
+        buyer, parent = stage.noun("구매자"), stage.generation()
+        draft_no = int(stage.concept_draft([buyer], "산다", "필요해서")["result"]["draft_no"])
+        _lay_as_before_the_rules(path, draft_no, {"verb_text": "읽는다", "assumption_texts": PREMISES})
+        committed = stage.write.commit_draft({"draft_no": draft_no, "parent_no": parent})
+        assert committed["ok"] and committed["result"]["node_no"] == draft_no, committed
+        spec = _item(stage, draft_no)["concept_spec"]
+        assert (spec["verb_text"], spec["source_text"], spec["assumption_texts"]) == ("읽는다", "시험 결정", PREMISES)
+    finally:
+        stage.close()
 
 
 # ------------------------------------------------------------ bypass blocks
@@ -270,7 +478,8 @@ def test_a_store_without_the_noun_stage_keeps_create_draft_for_concepts(tmp_path
         assert planted["ok"], planted
         assert planted["result"]["stage_tag"] == CONCEPT
         refused = custom.write.create_concept_draft({"parent_no": custom.generation(), "subject_noun_nos": [1],
-                                                     "verb_text": "산다", "reason_text": "필요해서"})
+                                                     "verb_text": "산다", "reason_text": "필요해서",
+                                                     "source_text": "시험 결정"})
         assert _fault(refused)["reason_tag"] == "structured_specs_not_taken", refused
     finally:
         custom.close()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
 from collections.abc import Iterator
@@ -19,7 +20,7 @@ from lncontextservice.hooks.hook_entry import run_hook
 from lncontextservice.hooks.hook_journal import HookJournal
 from lncontextservice.installer import agy_wiring
 from lncontextservice.installer.wiring_intent import WiringIntent
-from lncontextservice.plugin_skill import warm_up_manual
+from lncontextservice.plugin_skill import PluginSkillError, references_directory, warm_up_manual
 from lncontextservice.surface import surface_response
 from lncontextservice.surface.hook_wiring_check import HookWiringCheck
 from lncontextservice.surface.mcp_server import McpServer, ToolSpec
@@ -54,6 +55,13 @@ def _wire_agy_hooks(home: Path, *, events: tuple[str, ...] | None = None) -> Hoo
         doc = {"ln-context": agy_wiring._hooks_for(events)}
         (config / agy_wiring.HOOK_FILE).write_text(json.dumps(doc), encoding="utf-8")
     return HookWiringCheck(home / "project", home, None, "python -m lninstaller")
+
+
+def _observe(stage: HookStage, capsys: pytest.CaptureFixture[str], *sessions: str) -> None:
+    """Run the real ``PreInvocation`` of each session once, as the host does before its first tool call."""
+    for session in sessions:
+        _run_agy(stage, "PreInvocation", session_id=session)
+        assert json.loads(capsys.readouterr().out) == {}
 
 
 def _tool_spec(name: str, payload: dict[str, Any]) -> ToolSpec:
@@ -122,7 +130,11 @@ def test_session_start_and_compaction_inject_warm_up_manual_without_role_guides(
     _run_agy(stage, "SessionStart", session_id="s1", transcript=transcript, artifact_dir=artifact_dir)
     start_out = json.loads(capsys.readouterr().out)
     start_text = start_out["injectSteps"][0]["systemMessage"]["systemMessage"]
-    assert start_text.startswith(warm_up_manual() + "\n\n[ln_context]")
+    references = next(line for line in start_text.split("\n") if line.startswith("References directory: "))
+    assert start_text.startswith(f"{warm_up_manual()}\n\n{references}\n\n[ln_context]")
+    named = Path(references.removeprefix("References directory: "))
+    assert named.is_absolute()
+    assert all((named / topic).is_file() for topic in ("writing-nodes.md", "changing-records.md"))
     assert "warm manual concept" in start_text
     assert "designer_asking_policy" not in start_text
     assert "stage_guides" not in start_text
@@ -133,7 +145,7 @@ def test_session_start_and_compaction_inject_warm_up_manual_without_role_guides(
     _run_agy(stage, "PreInvocation", session_id="s1", transcript=transcript, artifact_dir=artifact_dir)
     compact_out = json.loads(capsys.readouterr().out)
     compact_text = compact_out["injectSteps"][0]["systemMessage"]["systemMessage"]
-    assert compact_text.startswith(warm_up_manual() + "\n\n[ln_context]")
+    assert compact_text.startswith(f"{warm_up_manual()}\n\n{references}\n\n[ln_context]")
     assert "warm manual concept" in compact_text
     assert "stage_guides" not in compact_text
 
@@ -149,7 +161,25 @@ def test_coordinate_supply_failure_still_injects_warm_up_manual(
     monkeypatch.setattr(antigravity.session_start, "supply_text", broken)
     _run_agy(stage, "SessionStart", session_id="s-fail")
     out = json.loads(capsys.readouterr().out)
-    assert out["injectSteps"][0]["systemMessage"]["systemMessage"] == warm_up_manual()
+    assert out["injectSteps"][0]["systemMessage"]["systemMessage"] == (
+        f"{warm_up_manual()}\n\nReferences directory: {references_directory()}")
+
+
+def test_an_unreadable_references_directory_leaves_the_manual_and_the_coordinates(
+    stage: HookStage, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """the hook goes on without the line."""
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+    stage.plant("references failure concept", CONCEPT)
+
+    def missing() -> str:
+        raise PluginSkillError("references directory failure witness")
+
+    monkeypatch.setattr(antigravity, "references_directory", missing)
+    _run_agy(stage, "SessionStart", session_id="s-no-references")
+    supplied = json.loads(capsys.readouterr().out)["injectSteps"][0]["systemMessage"]["systemMessage"]
+    assert supplied.startswith(warm_up_manual() + "\n\n[ln_context]")
+    assert "references failure concept" in supplied and "References directory:" not in supplied
 
 
 # ---------------------------------------------------------------- renderer & chunking
@@ -319,7 +349,8 @@ def test_mcp_server_spools_oversized_essential_tools_and_pre_invocation_injects_
     home = tmp_path / "home"
     monkeypatch.setattr(Path, "home", lambda: home)
     hook_check = _wire_agy_hooks(home)
-    assert hook_check.agy_pre_invocation_wired()
+    assert hook_check.agy_pre_invocation_state() == agy_response_spool.PRE_INVOCATION_WIRED
+    _observe(stage, capsys, AGY_CONV_1)
 
     big_guide = "ROLE_GUIDE_BODY " + ("G" * 8_500) + " ROLE_GUIDE_END"
     big_node_body = "NODE_20886_START " + ("N" * 8_500) + " NODE_20886_END"
@@ -420,7 +451,7 @@ def test_mcp_server_fails_open_when_unwired_non_agy_or_spool_unwritable(
     # 1. Old 4-event hooks.json (PreInvocation missing) -> fail-open, full response returned.
     old_home = tmp_path / "old-home"
     old_check = _wire_agy_hooks(old_home, events=agy_wiring.PREVIOUS_HOOK_EVENTS)
-    assert not old_check.agy_pre_invocation_wired()
+    assert old_check.agy_pre_invocation_state() == agy_response_spool.PRE_INVOCATION_ABSENT
     ans_old = McpServer((spec,), hook_check=old_check).handle(_rpc_call("get_nodes", session_id=AGY_CONV_2))
     assert ans_old is not None and big_body in ans_old["result"]["content"][0]["text"]
 
@@ -430,13 +461,16 @@ def test_mcp_server_fails_open_when_unwired_non_agy_or_spool_unwritable(
     ans_other = McpServer((spec,), hook_check=wired_check).handle(_rpc_call("get_nodes", session_id=None))
     assert ans_other is not None and big_body in ans_other["result"]["content"][0]["text"]
 
-    # 3. Unwritable spool path (regular file where the spool directory would stand) -> fail-open, full response returned.
-    blocked = agy_response_spool.default_spool_root(wired_home)
-    blocked.parent.mkdir(parents=True, exist_ok=True)
-    blocked.write_text("blocking-file", encoding="utf-8")
+    # 3. Unwritable spool (a directory where the lock file belongs) of an observed session -> full response returned.
+    spool_root = agy_response_spool.default_spool_root(wired_home)
+    journal = HookJournal.beside(None, "antigravity")
+    assert agy_response_spool.consume_spooled_steps(AGY_CONV_2, journal, spool_root=spool_root) == ()
+    session_dir = agy_response_spool.session_spool_dir(AGY_CONV_2, spool_root)
+    assert session_dir is not None
+    (session_dir / ".spool.lock").mkdir()
     ans_blocked = McpServer((spec,), hook_check=wired_check).handle(_rpc_call("get_nodes", session_id=AGY_CONV_2))
     assert ans_blocked is not None and big_body in ans_blocked["result"]["content"][0]["text"]
-    assert blocked.read_text(encoding="utf-8") == "blocking-file"
+    assert not list(session_dir.glob("*.json"))
 
 
 # ---------------------------------------------------------------- review follow-ups
@@ -449,6 +483,7 @@ def test_top_level_surface_notices_preserved_losslessly_through_the_spool(
     home = tmp_path / "notices-home"
     monkeypatch.setattr(Path, "home", lambda: home)
     hook_check = _wire_agy_hooks(home)
+    _observe(stage, capsys, AGY_CONV_4, AGY_CONV_5)
 
     big_body = "NOTICE_BODY_START " + ("N" * 8_500) + " NOTICE_BODY_END"
     top_notices = (
@@ -515,6 +550,7 @@ def test_spool_requires_actual_agy_namespace_attribution(
     home = tmp_path / "attr-home"
     monkeypatch.setattr(Path, "home", lambda: home)
     hook_check = _wire_agy_hooks(home)
+    _observe(stage, capsys, AGY_CONV_4, AGY_CONV_5)
     spool_root = agy_response_spool.default_spool_root(home)
 
     big_body = "ATTR_BODY_START " + ("A" * 8_500) + " ATTR_BODY_END"
@@ -560,3 +596,117 @@ def test_spool_requires_actual_agy_namespace_attribution(
     injected = json.loads(capsys.readouterr().out)["injectSteps"][0]["systemMessage"]["systemMessage"]
     assert "ATTR_BODY_START" in injected and "ATTR_BODY_END" in injected
 
+
+
+# ---------------------------------------------------------------- PreInvocation readiness marker
+
+
+def _unknown_wrapper(home: Path) -> HookWiringCheck:
+    """A hooks.json whose commands the wiring check does not know."""
+    check = _wire_agy_hooks(home, events=antigravity.EVENTS)
+    path = agy_wiring.config_dir(home) / agy_wiring.HOOK_FILE
+    command = WiringIntent.hook_command_global(antigravity.__name__)
+    document = path.read_text(encoding="utf-8").replace(json.dumps(command)[1:-1], "/opt/site/run-hooks")
+    path.write_text(document, encoding="utf-8")
+    assert check.agy_pre_invocation_state() == agy_response_spool.PRE_INVOCATION_UNRECOGNIZED
+    return check
+
+
+def _role_answer(body: str) -> ToolSpec:
+    return _tool_spec("declare_roles", {"ok": True, "result": {
+        "role_names": ["implementer"], "changed_flag": True, "role_policy": "warn",
+        "stage_guides": [{"stage_names": ["implementation"], "source_tag": "follows", "text": body}]}})
+
+
+def test_an_observed_pre_invocation_spools_behind_an_unknown_wrapper_and_the_next_one_injects(
+    stage: HookStage, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    home = tmp_path / "home"
+    monkeypatch.setattr(Path, "home", lambda: home)
+    check = _unknown_wrapper(home)
+    guide = "OBSERVED_START " + "G" * 11_000 + " OBSERVED_END"
+    server = McpServer((_role_answer(guide),), hook_check=check)
+    session_dir = agy_response_spool.session_spool_dir(AGY_CONV_1)
+    assert session_dir is not None and not session_dir.exists()
+
+    _run_agy(stage, "PreInvocation", session_id=AGY_CONV_1)
+    assert json.loads(capsys.readouterr().out) == {}
+    assert [entry.name for entry in session_dir.iterdir()] == [agy_response_spool.PRE_INVOCATION_MARKER_NAME], (
+        "the marker alone: an empty spool takes no lock")
+    assert agy_response_spool.pre_invocation_observed(AGY_CONV_1)
+    assert not agy_response_spool.pre_invocation_observed(AGY_CONV_2), "another session was not observed"
+
+    answer = server.handle(_rpc_call("declare_roles", session_id=AGY_CONV_1))
+    assert answer is not None
+    envelope = json.loads(answer["result"]["content"][0]["text"])
+    assert envelope["delivered_via"] == agy_response_spool.DELIVERED_VIA_TAG
+    assert guide not in answer["result"]["content"][0]["text"]
+
+    _run_agy(stage, "PreInvocation", session_id=AGY_CONV_1)
+    [step] = json.loads(capsys.readouterr().out)["injectSteps"]
+    assert guide in step["systemMessage"]["systemMessage"]
+    assert not list(session_dir.glob("*.json"))
+    assert agy_response_spool.pre_invocation_observed(AGY_CONV_1)
+
+
+def test_the_marker_expires_is_pruned_and_an_unreadable_one_is_not_observed(tmp_path: Path) -> None:
+    root = tmp_path / "spool"
+    journal = HookJournal.beside(None, "antigravity")
+    observed = agy_response_spool.pre_invocation_observed
+    assert not observed("sess", spool_root=root) and not observed("", spool_root=root)
+    assert not root.exists(), "the question writes nothing"
+    assert agy_response_spool.consume_spooled_steps("sess", journal, spool_root=root) == ()
+    session_dir = agy_response_spool.session_spool_dir("sess", root)
+    assert session_dir is not None
+    marker = session_dir / agy_response_spool.PRE_INVOCATION_MARKER_NAME
+    written = marker.stat().st_mtime
+    limit = agy_response_spool.SPOOL_STALE_SECONDS
+    assert observed("sess", spool_root=root, now=written + limit)
+    assert not observed("sess", spool_root=root, now=written + limit + 1)
+    assert not observed("sess", spool_root=root, now=written + 11, max_age=10)
+
+    assert agy_response_spool.prune_stale_spools(root, now=written + limit - 1) == 0 and marker.exists()
+    assert agy_response_spool.prune_stale_spools(root, now=written + limit + 600) == 1
+    assert not session_dir.exists(), "the expired marker goes, and the emptied session directory with it"
+
+    marker.mkdir(parents=True)
+    assert not observed("sess", spool_root=root), "a directory in its place is no marker"
+
+
+def test_a_marker_that_cannot_be_written_does_not_stop_the_consumption(tmp_path: Path) -> None:
+    root = tmp_path / "spool"
+    journal = HookJournal.beside(None, "antigravity")
+    agy_response_spool.write_spooled_steps("sess", "get_nodes", ("KEPT",), spool_root=root)
+    session_dir = agy_response_spool.session_spool_dir("sess", root)
+    assert session_dir is not None
+    (session_dir / agy_response_spool.PRE_INVOCATION_MARKER_NAME / "blocker").mkdir(parents=True)
+    assert agy_response_spool.consume_spooled_steps("sess", journal, spool_root=root) == ("KEPT",)
+    assert not agy_response_spool.pre_invocation_observed("sess", spool_root=root)
+
+
+def test_an_oversized_answer_that_cannot_be_spooled_warns_with_the_session_the_tool_and_the_reason(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    home = tmp_path / "home"
+    monkeypatch.setattr(Path, "home", lambda: home)
+    check = _wire_agy_hooks(home, events=agy_wiring.PREVIOUS_HOOK_EVENTS)
+    caplog.set_level(logging.WARNING, logger=agy_response_spool.__name__)
+
+    def warnings() -> list[str]:
+        return [one.getMessage() for one in caplog.records if one.name == agy_response_spool.__name__]
+
+    small = McpServer((_role_answer("small"),), hook_check=check)
+    assert small.handle(_rpc_call("declare_roles", session_id=AGY_CONV_2)) is not None
+    guide = "G" * 11_000
+    server = McpServer((_role_answer(guide),), hook_check=check)
+    assert server.handle(_rpc_call("declare_roles", session_id=None)) is not None
+    assert warnings() == [], "a small answer and another host's answer lose nothing"
+
+    answer = server.handle(_rpc_call("declare_roles", session_id=AGY_CONV_2))
+    assert answer is not None
+    raw = answer["result"]["content"][0]["text"]
+    assert guide in raw and "delivered_via" not in json.loads(raw)
+    [warning] = warnings()
+    for part in (AGY_CONV_2, "declare_roles", f"bytes={len(raw.encode('utf-8'))}", "hooks.json names no PreInvocation"):
+        assert part in warning
+    assert not agy_response_spool.default_spool_root(home).exists()

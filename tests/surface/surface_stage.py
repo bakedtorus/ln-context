@@ -25,6 +25,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 
+from concept_sentence import concept_verb_parts
 from fake_embedding_text import content_of_embedding_text
 from lncontextservice.confrontation_policy import POLICY_FILE_NAME as CONFRONTATION_POLICY_FILE_NAME
 from lncontext.body.stage_definition import StageDefinition
@@ -493,10 +494,12 @@ class SurfaceStage:
         body: Optional[str] = None,
     ) -> Dict[str, Any]:
         if self._is_concept(stage_tag) and self._takes_structured_specs():
-            # concept 의 초안은 그 전용 문으로만 열린다 — 요지는 동사, 본문은 이유로 싣고, 주어는 이 무대의
+            # concept 의 초안은 그 전용 문으로만 열린다 — 요지는 동사와 그 한정어, 본문은 이유로 싣고, 주어는 이 무대의
             # 명사 하나다. 응답은 create_draft 와 같은 꼴이고 확정은 commit_draft 나 modify_and_commit_concept_draft 다.
-            return self.concept_draft([self.subject_noun()], summary, body if body is not None else f"{summary}의 본문",
-                                      parent=self._under_generation(stage_tag, parent))
+            parts = concept_verb_parts(summary)
+            return self.concept_draft([self.subject_noun()], parts.pop("verb_text"),
+                                      body if body is not None else f"{summary}의 본문",
+                                      parent=self._under_generation(stage_tag, parent), **parts)
         payload: Dict[str, Any] = {
             "summary_text": summary,
             "body_text": body if body is not None else f"{summary}의 본문",
@@ -594,7 +597,7 @@ class SurfaceStage:
         """``create_concept_draft`` 한 번 — 부모를 안 주면 기본 세대 아래다."""
         payload: Dict[str, Any] = {"parent_no": self.generation() if parent is None else parent,
                                    "subject_noun_nos": list(subjects), "verb_text": verb, "reason_text": reason,
-                                   "author_text": "시험", **parts}
+                                   "source_text": "시험 결정", "author_text": "시험", **parts}
         opened: Dict[str, Any] = self.write.create_concept_draft(payload)
         return opened
 

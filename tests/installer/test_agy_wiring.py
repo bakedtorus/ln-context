@@ -7,6 +7,12 @@ import pytest
 
 from lncontextservice.hooks import antigravity
 from lncontextservice.hooks.reminder_tools import record_name
+from lncontextservice.hooks.agy_response_spool import (
+    PRE_INVOCATION_ABSENT,
+    PRE_INVOCATION_UNREADABLE,
+    PRE_INVOCATION_UNRECOGNIZED,
+    PRE_INVOCATION_WIRED,
+)
 from lncontextservice.installer import agy_wiring
 from lncontextservice.installer.hook_presence import agy_presence
 from lncontextservice.installer.wiring_intent import WiringIntent
@@ -211,3 +217,32 @@ def test_parse_preserves_pre_invocation_and_transcript_fields():
     assert payload.text("artifact_directory_path") == "/brain/conv-123"
     assert payload.integer("invocation_num") == 2
     assert payload.integer("initial_num_steps") == 47
+
+
+@pytest.mark.parametrize(("entry", "state"), [
+    (None, PRE_INVOCATION_ABSENT),
+    ({}, PRE_INVOCATION_ABSENT),
+    ({"PreInvocation": []}, PRE_INVOCATION_ABSENT),
+    ({"PreInvocation": "text"}, PRE_INVOCATION_ABSENT),
+    ({"PreInvocation": [None, {"type": "command"}, {"command": " "}, {"hooks": [7]}]}, PRE_INVOCATION_ABSENT),
+    ({"Stop": [{"command": "/opt/site/run-hooks"}]}, PRE_INVOCATION_ABSENT),
+    ({"PreInvocation": [{"command": "/opt/site/run-hooks"}], "enabled": False}, PRE_INVOCATION_ABSENT),
+    ({"PreInvocation": [{"command": "/opt/site/run-hooks"}]}, PRE_INVOCATION_UNRECOGNIZED),
+    ({"PreInvocation": [{"hooks": [{"command": "/opt/site/run-hooks"}]}]}, PRE_INVOCATION_UNRECOGNIZED),
+    ({"PreInvocation": [{"command": "ln-context-hook --global lncontextservice.hooks.antigravity"}]},
+     PRE_INVOCATION_WIRED),
+])
+def test_the_state_of_pre_invocation_in_our_entry(tmp_path, entry, state):
+    """"""
+    document = {"other": {"PreInvocation": [{"command": "/opt/else"}]}}
+    if entry is not None:
+        document["ln-context"] = entry
+    assert agy_wiring.pre_invocation_state(document) == state
+    check = HookWiringCheck(tmp_path, tmp_path, None, "python -m lninstaller")
+    assert check.agy_pre_invocation_state() == PRE_INVOCATION_ABSENT, "no hooks.json"
+    path = agy_wiring.config_dir(tmp_path) / agy_wiring.HOOK_FILE
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(document), encoding="utf-8")
+    assert check.agy_pre_invocation_state() == state
+    path.write_text("{ not json", encoding="utf-8")
+    assert check.agy_pre_invocation_state() == PRE_INVOCATION_UNREADABLE

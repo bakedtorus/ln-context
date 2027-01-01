@@ -117,7 +117,7 @@ from lncontextservice.surface.call_attribution import (
     resolve_caller,
 )
 from lncontextservice.caller_names import AGY_NAMESPACE, CLAUDE_NAMESPACE
-from lncontextservice.hooks.agy_response_spool import AGY_CONVERSATION_META_KEY, maybe_spool_agy_jsonrpc_answer
+from lncontextservice.hooks.agy_response_spool import AGY_CONVERSATION_META_KEY
 from lncontextservice.hooks.agy_workspace_binding import (
     CHOICE_NO_WORKSPACE,
     no_workspace_folder,
@@ -126,6 +126,7 @@ from lncontextservice.hooks.agy_workspace_binding import (
     unrecorded_workspace,
 )
 from lncontextservice.surface.agy_call_attribution import resolve_agy_caller
+from lncontextservice.surface.agy_hook_notices import AgyHookNotices
 from lncontextservice.surface.codex_call_attribution import resolve_codex_caller
 from lncontextservice.surface.hermes_call_attribution import resolve_hermes_caller
 from lncontextservice.surface.service_assembly import ServiceAssembly
@@ -249,6 +250,8 @@ class McpServer:
         self._built_from = None if catalog_source is None else catalog_source.state()
         # initialize 의 훅 배선 검사 — 있으면 빠진 훅을 instructions 맨 앞에 싣는다. 없으면 악수는 그대로다.
         self._hook_check = hook_check
+        # Antigravity 호출의 답에 훅 이상을 싣고 큰 답을 스풀하는 래핑 층 — 연결마다 하나.
+        self._agy_notices = AgyHookNotices(hook_check)
         # 호출 귀속 — 있으면 tools/call 마다 ``_meta`` 의 toolUseId 로 호출자를
         # 정하고 그 호출 동안 세운다. 부재 상태로 선 서버는 조립이 서는 순간 *factory* 로 세운다.
         self._attribution = attribution
@@ -369,12 +372,9 @@ class McpServer:
             if self._sink is not None and self._catalog_source is not None and says_definition_changed(answered):
                 # 정의가 바뀌었다고 말하는 답이다 — 설명이 낡았으니 호스트가 목록을 다시 받게 한다.
                 self._announce_tool_list_change()
-            answered = maybe_spool_agy_jsonrpc_answer(
-                message, answered, hook_check=self._hook_check, agy_session_id=agy_session,
-            )
             if self._context_id:
-                return with_client_context(answered, self._context_id)
-            return answered
+                answered = with_client_context(answered, self._context_id)
+            return self._agy_notices.delivered(message, answered, agy_session)
         if method == "ping":
             return _result(identity, {})
         if method in UNADVERTISED_METHODS:

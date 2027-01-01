@@ -41,7 +41,8 @@ _PARAGRAPH_MAX_CHARS = 500
 _DESCRIPTION_CHARS_BEFORE: Dict[str, int] = {
     # 표와 산문에 noun·noun_reflection 독립 chain 이 더해졌다. concept 의 산문이 전용 문의
     # 한 문장(주어·동사·목적어·이유)으로 바뀌고 USE_OTHER_TOOL 한 줄이 더해졌다.
-    "create_draft": 21415,
+    # structure 의 산문이 부모의 너비를 소스 파일 하나로 적는다.
+    "create_draft": 21541,
     "commit_draft": 11218, "modify_and_commit_draft": 11668,
     "commit_draft_as_verdict": 11504, "modify_and_commit_draft_as_verdict": 11972, "discard_draft": 1701,
     "move_subtree_if_none_resolved": 3801, "move_leaf_to_other_stage": 5023, "move_concept_subtree": 3855,
@@ -70,7 +71,9 @@ _DESCRIPTION_CHARS_BEFORE: Dict[str, int] = {
     "get_unread_project_messages": 1168,
     # 명사·컨셉의 전용 문 넷 — 처음 선 길이가 상한이다.
     "create_noun_draft": 1601, "modify_and_commit_noun_draft": 1922,
-    "create_concept_draft": 2270, "modify_and_commit_concept_draft": 2550,
+    # 두 컨셉 문은 결정 세탁 금지 문장과 한 단어 동사의 한도가 더해졌다.
+    # 구조로 이어지는 컨셉의 너비가 소스 파일 하나라는 문장이 더해졌다.
+    "create_concept_draft": 2700, "modify_and_commit_concept_draft": 2980,
 }
 
 

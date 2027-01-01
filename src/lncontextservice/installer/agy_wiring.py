@@ -7,6 +7,11 @@ from stat import S_IMODE
 from typing import Any
 
 from lncontextservice.hooks import antigravity
+from lncontextservice.hooks.agy_response_spool import (
+    PRE_INVOCATION_ABSENT,
+    PRE_INVOCATION_UNRECOGNIZED,
+    PRE_INVOCATION_WIRED,
+)
 from lncontextservice.hooks.post_tool_budget import HOST_TIMEOUT_SECONDS
 from lncontextservice.installer.claude_wiring import BACKUP_INFIX, SERVERS_KEY
 from lncontextservice.installer.server_rewiring import relocated_entry
@@ -25,6 +30,7 @@ MCP_FILE = "mcp_config.json"
 HOOK_FILE = "hooks.json"
 # Each product makes its own directory under ~/.gemini when it first runs; all of them read ~/.gemini/config.
 PRODUCT_DIRECTORIES = ("antigravity", "antigravity-cli", "antigravity-ide")
+PRE_INVOCATION_EVENT = "PreInvocation"
 PREVIOUS_HOOK_EVENTS = ("SessionStart", "PreToolUse", "PostToolUse", "Stop")
 
 
@@ -73,6 +79,22 @@ def missing_hooks(document: dict) -> tuple[str, ...]:
         if not present:
             missing.append(event)
     return tuple(missing)
+
+
+def pre_invocation_state(document: dict) -> str:
+    """What our entry of a readable *document* says of ``PreInvocation``: our command stands, a command
+    this check does not know stands, or none does. An entry switched off holds none."""
+    entry = document.get(SERVER_KEY)
+    rows = entry.get(PRE_INVOCATION_EVENT) if isinstance(entry, dict) and entry.get("enabled") is not False else None
+    handlers = [
+        handler
+        for row in (rows if isinstance(rows, list) else ()) if isinstance(row, dict)
+        for handler in (row, *(row["hooks"] if isinstance(row.get("hooks"), list) else ()))
+    ]
+    if not any(isinstance(one, dict) and isinstance(one.get("command"), str) and one["command"].strip()
+               for one in handlers):
+        return PRE_INVOCATION_ABSENT
+    return PRE_INVOCATION_UNRECOGNIZED if PRE_INVOCATION_EVENT in missing_hooks(document) else PRE_INVOCATION_WIRED
 
 
 def install(home: Path, intent: WiringIntent, stamp: str, *, mcp: bool, rewire: bool = False) -> InstallOutcome:
