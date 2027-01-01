@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List
 
 import pytest
+from concept_sentence import concept_verb_parts
 from surface_stage import (
     BEHAVIOUR,
     CONCEPT,
@@ -343,8 +344,9 @@ def test_create_draft_lists_unconfirmed_hits_apart_and_accepts_relations(
         {
             "draft_no": _result(opened)["draft_no"],
             "subject_noun_nos": [stage.subject_noun()],
-            "verb_text": "대면 창 컨셉",
+            **concept_verb_parts("대면 창 컨셉"),
             "reason_text": "대면 창 컨셉 본문",
+            "source_text": "시험 결정",
             "parent_no": stage.generation(),
             "author_text": "시험",
             "cited_nos": [idea],

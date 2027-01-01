@@ -34,7 +34,7 @@ from lncontextservice.hooks.hook_site import HookSite, profile_home_policy
 from lncontextservice.hooks.post_tool_budget import StageClock
 from lncontextservice.hooks.post_tool_dispatch import run_stages
 from lncontextservice.hooks.prompt_recall import recall_for_prompt
-from lncontextservice.plugin_skill import warm_up_manual
+from lncontextservice.plugin_skill import references_directory, warm_up_manual
 from lninstallbase.host_places import SERVER_KEY
 from lncontextservice.caller_names import AGY_NAMESPACE
 from lncontextservice.surface.session_state import SessionKey
@@ -152,8 +152,13 @@ def _inject_step(text: str) -> dict[str, Any]:
 def _manual_and_coordinates(
     site: HookSite, payload: HookPayload, journal: HookJournal
 ) -> str:
-    """Compose ``warm_up_manual`` with ``SessionSupplyNotice`` coordinates."""
+    """Compose ``warm_up_manual()``, the directory of its topic files (agy reads no onboarding block that
+    would name it) and the ``SessionSupplyNotice`` coordinates."""
     manual = warm_up_manual()
+    try:
+        manual += f"\n\nReferences directory: {references_directory()}"
+    except Exception as failure:  # noqa: BLE001 — a missing directory must not block manual injection
+        journal.failure("agy references directory unavailable; warm_up_manual is supplied without it", failure)
     coordinates = ""
     try:
         coordinates = session_start.supply_text(site, payload, journal)

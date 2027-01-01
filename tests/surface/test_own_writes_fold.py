@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterator
 
 import pytest
+from concept_sentence import concept_verb_parts
 from surface_stage import CONCEPT, STRUCTURE, SurfaceStage, index_nos
 
 from lncontext.body.number_ranges import unfolded
@@ -70,7 +71,8 @@ def _commit_modified(stage: SurfaceStage, draft_no: int, parent: int, summary: s
     # concept 의 초안은 그 전용 문으로 고쳐 확정한다.
     return stage.write.modify_and_commit_concept_draft({
         "draft_no": draft_no, "parent_no": parent, "subject_noun_nos": [stage.subject_noun()],
-        "verb_text": summary, "reason_text": f"{summary}의 고친 본문",
+        **concept_verb_parts(summary), "reason_text": f"{summary}의 고친 본문",
+        "source_text": "시험 결정",
     })
 
 

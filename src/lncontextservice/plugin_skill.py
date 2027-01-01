@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from importlib.resources import files
+from pathlib import Path
 
 from lnportableio.text_file import decode_text
 
@@ -15,6 +16,7 @@ SKILL_RESOURCE = "skills/software-design/ln-context-plugin/SKILL.md"
 HERMES_RESOURCE = "skills/software-design/ln-context-plugin/references/hermes.md"
 # 역할 지침 — 세션 매뉴얼에 싣지 않고, 역할을 선언할 때 그 역할의 항목만 나간다.
 ROLES_RESOURCE = "skills/software-design/ln-context-plugin/references/roles.md"
+REFERENCES_RESOURCE = "skills/software-design/ln-context-plugin/references"
 MCP_GUIDANCE_RESOURCE = "skills/software-design/ln-context-plugin/references/mcp-guide.md"
 RUNTIME_START = "<!-- ln-context-runtime-contract:start -->"
 RUNTIME_END = "<!-- ln-context-runtime-contract:end -->"
@@ -102,6 +104,22 @@ def role_guidance() -> str:
     if not text:
         raise PluginSkillError("the role guidance is empty")
     return text
+
+
+def references_directory() -> str:
+    """배포된 플러그인 스킬의 ``references/`` 디렉터리의 절대 경로.
+
+    온보딩 블록을 읽지 않는 호스트의 훅이 :func:`warm_up_manual` 뒤에 붙인다. 디렉터리가 없거나 목록을 읽지 못하면
+    크게 끝난다.
+    """
+    directory = Path(str(files("lncontext").joinpath(REFERENCES_RESOURCE))).absolute()
+    try:
+        next(directory.iterdir(), None)
+    except OSError as unreadable:
+        raise PluginSkillError(
+            f"the plugin skill references directory could not be read: {directory} — {unreadable}"
+        ) from unreadable
+    return str(directory)
 
 
 def mcp_instructions(transport: str = "instructions") -> str:

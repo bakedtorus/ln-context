@@ -15,7 +15,7 @@ import pytest
 from surface_stage import CONCEPT, SurfaceStage
 
 from lncontext.body.schema import ROOT_ITEM_NO, STRUCTURED_SPEC_TABLE
-from lncontext.body.structured_specs import KIND_CONCEPT, NUMBER_SINGULAR, ConceptSpec, NounSpec
+from lncontext.body.structured_specs import KIND_CONCEPT, NUMBER_SINGULAR, ConceptSpec, NounSpec, StructuredSpecError
 
 NOUN = NounSpec("사용자", NUMBER_SINGULAR, "가입한 사람 하나")
 
@@ -66,3 +66,18 @@ def test_a_noun_and_a_concept_carry_their_specs_and_an_older_node_carries_none(s
         assert "noun_spec" not in items[number] and "concept_spec" not in items[number]
     # The spec is a first-class object, not text to parse.
     assert items[concept]["concept_spec"]["subject_noun_nos"] == [noun]
+
+
+def test_a_concept_row_stored_before_the_write_rules_still_reads_whole(stage: SurfaceStage) -> None:
+    """옛 행은 새 쓰기가 거절하는 없는 출처와 여러 절의 긴 동사를 담고, 전제 문장도 담는다."""
+    stage.declare("designer")
+    noun = stage.noun("사용자", definition="가입한 사람 하나", parent=ROOT_ITEM_NO)
+    concept = stage.number_of("옛 규약의 컨셉", CONCEPT)
+    old = ConceptSpec((noun,), (), "직접 수행하며 외부 포트를 열어 각 구성요소를 배선하고 외부 릴레이 클라이언트·고립 내장 모드의 "
+                      "이분법을 제거한다", "옛 이유", assumption_texts=("옛 전제 문장",))
+    with pytest.raises(StructuredSpecError):
+        old.validate_for_write()
+    _lay(stage, concept, KIND_CONCEPT, old.to_json())
+    read = _items(stage, concept)[concept]["concept_spec"]
+    assert read == old.to_dict()
+    assert (read["assumption_texts"], read["source_text"]) == (["옛 전제 문장"], None)

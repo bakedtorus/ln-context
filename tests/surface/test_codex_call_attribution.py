@@ -21,6 +21,7 @@ from typing import Any, Dict, Iterator, Optional
 
 import pytest
 from codex_meta_material import CodexMeta, recorded_codex_meta
+from concept_sentence import concept_verb_parts
 from surface_stage import SurfaceStage
 
 from lncontext.body import product_stage_ids as ids
@@ -187,7 +188,8 @@ def _commit(
     declared = _surface(_call(server, "declare_roles", {"role_names": ["designer"]}, meta))
     assert declared["ok"], declared
     drafted = _surface(_call(server, "create_concept_draft", {
-        "subject_noun_nos": [subject], "verb_text": summary, "reason_text": f"{summary}의 본문",
+        "subject_noun_nos": [subject], **concept_verb_parts(summary),
+        "source_text": "시험 결정", "reason_text": f"{summary}의 본문",
         "parent_no": parent,
     }, meta))
     assert drafted["ok"], drafted

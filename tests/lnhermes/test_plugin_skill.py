@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from stage_definition_stage import in_names
@@ -17,6 +19,7 @@ from lncontextservice.plugin_skill import (
     skill_text,
     warm_up_manual,
     mcp_instructions,
+    references_directory,
     HERMES_RESOURCE,
     MCP_GUIDANCE_RESOURCE,
 )
@@ -183,3 +186,26 @@ def test_implementer_leaves_problem_cases_and_reviewer_turns_them_into_reflectio
         in reviewer
     )
     assert len(warm_up_manual("hermes")) <= 12_000
+
+
+def test_the_references_directory_is_the_absolute_place_of_the_topic_files() -> None:
+    """the directory is beside the manual, and the manual itself does not name it."""
+    directory = Path(references_directory())
+    assert directory.is_absolute()
+    for topic in ("writing-nodes.md", "changing-records.md"):
+        assert (directory / topic).is_file()
+    assert str(directory) not in warm_up_manual()
+
+
+@pytest.mark.parametrize("standing", ["absent", "file"])
+def test_a_references_directory_that_cannot_be_read_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, standing: str
+) -> None:
+    from lncontextservice import plugin_skill
+    place = tmp_path / plugin_skill.REFERENCES_RESOURCE
+    if standing == "file":
+        place.parent.mkdir(parents=True)
+        place.write_text("a file where the directory should be", encoding="utf-8")
+    monkeypatch.setattr(plugin_skill, "files", lambda _package: tmp_path)
+    with pytest.raises(PluginSkillError, match="references directory could not be read"):
+        references_directory()

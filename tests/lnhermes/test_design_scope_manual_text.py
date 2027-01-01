@@ -35,11 +35,12 @@ def test_skill_designer_item_requires_scope_and_finishing_condition_per_stage() 
             "Every design node states, finite and checkable, what it covers, its scope and the condition that finishes it"
             in designer
         )
-        assert "a `structure` its parts and relations, what it holds and leaves out, and the check that its invariants hold" in designer
-        assert (
-            "a `behaviour` its operation, the conditions and inputs it handles and what it does not, "
-            "and the check that each branch and refusal acts as written"
-        ) in designer
+        # 구조와 동작의 범위와 끝나는 조건은 저마다의 정의 문장이 함께 말한다.
+        assert ("A `structure` defines its parts, relations and boundaries, the invariants they keep and what is prohibited, not "
+                "procedure; it states what it holds and leaves out, and the check that its invariants hold.") in designer
+        behaviour = designer.split("A `behaviour` specifies how those parts connect and run", 1)[1].split(". ", 1)[0]
+        assert "the conditions and inputs it handles and does not" in behaviour
+        assert "and the check that each branch and refusal acts as written" in behaviour
         assert "tests or condition" not in designer
 
 
@@ -67,7 +68,10 @@ def test_tool_stage_prose_says_how_wide_and_how_detailed_each_design_stage_is() 
     behaviour = prose.split('- "behaviour"', 1)[1].split('- "implementation"', 1)[0]
     # 그 뒤에는 이단설계의 문장이 이어진다.
     assert structure.strip().endswith(
-        'Describes the parts within its concept, small enough that each "behaviour" under it takes one operation.'
+        # 구조의 부모가 다루는 너비는 소스 파일 하나이고, 구조는 그 부모만 적는다.
+        "Describes the parts within its single-source-file parent only (excluding tests, generated outputs and module "
+        'registration), small enough that each "behaviour" under it takes one operation; divide wider work into child nodes '
+        "first."
         " It defines parts, boundaries, invariants and prohibitions, not procedure.")
     sized = "Takes one operation, in enough detail that the implementer has nothing to interpret; a wider one is divided."
     connected = 'It specifies how the parts of its "structure" connect:'
@@ -87,6 +91,16 @@ def test_tool_stage_prose_gives_behaviour_the_connections_and_reflection_the_con
                  "a clearing path a real call takes", "named actors", "no deadlock with an existing command",
                  'a defect found there is a "reflection" without a verdict even when everything listed was built'):
         assert part in reflection, part
+
+
+def test_the_manual_holds_a_concept_under_design_to_one_source_file() -> None:
+    """concept 항목은 자식 컨셉의 뜻 바로 뒤에, structure 항목은 첫머리에 그 너비를 적는다."""
+    assert ("in more detail or more concretely. A concept that leads into a structure covers at most one source file (excluding "
+            "its tests, generated outputs and module registration); divide multi-file decisions into child concepts first. Not "
+            "evidence,") in _stage_section("concept")
+    assert "for a single-source-file concept — components and relations, invariants, prohibitions" in _stage_section("structure")
+    for stage in ("behaviour", "implementation", "integration", "reflection"):
+        assert "source file" not in _stage_section(stage), stage
 
 
 def test_the_behaviour_rule_is_written_so_that_nothing_is_left_to_interpret() -> None:

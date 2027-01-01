@@ -60,7 +60,7 @@ def test_closed_nodes_carry_their_basis_and_open_ones_carry_none(tmp_path: Path)
     nos = _planted(path)
     stage = SurfaceStage(path)
     try:
-        opened = stage.draft(f"{TOPIC} 새 초안", CONCEPT, nos["generation"])
+        opened = stage.draft("정한다", CONCEPT, nos["generation"], body=f"{TOPIC} 새 초안의 본문")
         assert opened["ok"], opened
         rows = _rows(opened["result"]["similarity_report"])
     finally:

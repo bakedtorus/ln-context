@@ -11,6 +11,7 @@ from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, ContextManager, Dict, List, Optional
 
+from concept_sentence import concept_verb_parts
 from surface_stage import BEHAVIOUR, CONCEPT, GENERATION, STRUCTURE, SurfaceStage
 
 from lncontext.body.child_cap import SAME_STAGE_CHILDREN_MAX
@@ -45,8 +46,11 @@ def _draft(
     with _as(SESSION):
         if stage_tag == CONCEPT:
             # concept 의 초안은 그 전용 문으로 연다 — 대체 선언도 그 문이 받는다.
-            extra = {} if replaces_no is None else {"replaces_no": replaces_no}
-            return stage.concept_draft([stage.subject_noun()], summary, f"{summary}의 본문", parent=parent, **extra)
+            parts = concept_verb_parts(summary)
+            if replaces_no is not None:
+                parts["replaces_no"] = replaces_no
+            return stage.concept_draft([stage.subject_noun()], parts.pop("verb_text"), f"{summary}의 본문", parent=parent,
+                                       **parts)
         return stage.write.create_draft(payload)
 
 

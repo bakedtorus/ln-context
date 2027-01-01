@@ -4,7 +4,8 @@ A noun names one term with its definition; singular and plural are separate node
 singular noun. A concept states one verb of one or more subject nouns, of zero or more object nouns (an intransitive
 verb has none), each part with qualifying conditions, a reason in prose that must be written, and premises as
 sentences or as existing nodes. A spec is checked when it is made, has one canonical JSON text, and renders the node's
-summary and body the same way every time.
+summary and body the same way every time. Making a concept spec keeps reading every stored row, old ones too; what a
+new write may not say any more is judged apart, by :meth:`ConceptSpec.validate_for_write`.
 
 Pure leaf: the standard library only, and nothing of lncontext imports back into a spec's rules.
 """
@@ -12,6 +13,7 @@ Pure leaf: the standard library only, and nothing of lncontext imports back into
 from __future__ import annotations
 
 import json
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Dict, Mapping, Optional, Sequence, Tuple
 
@@ -21,6 +23,13 @@ SPEC_KINDS = (KIND_NOUN, KIND_CONCEPT)
 NUMBER_SINGULAR = "singular"
 NUMBER_PLURAL = "plural"
 NUMBER_TAGS = (NUMBER_SINGULAR, NUMBER_PLURAL)
+# What the verb of a newly written concept may hold: one word, in whatever language it is written.
+CONCEPT_VERB_MAX_CHARS = 30
+# The Unicode categories no character of it may have (punctuation, symbols, control and format, separators), but for
+# the hyphen of a word like «pre-sign»; the Korean araea is a letter to Unicode and is written as a middle dot.
+_VERB_FORBIDDEN_CATEGORIES = ("P", "S", "C", "Z")
+_VERB_HYPHEN = "-"
+_ARAEA = "\u318d"
 
 
 class StructuredSpecError(ValueError):
@@ -158,6 +167,15 @@ class ConceptSpec:
             set_(self, name, _numbers(name, getattr(self, name)))
         _optional_text("source_text", self.source_text)
 
+    def validate_for_write(self) -> None:
+        """Refuse what a new write may not say — a stored row is never judged by this.
+
+        The source is required and the verb is a single word; premises may be sentences, nodes or both.
+        """
+        if self.source_text is None:
+            raise StructuredSpecError("source_text is required on new concept writes")
+        _check_single_word_verb(self.verb_text)
+
     def to_dict(self) -> Dict[str, Any]:
         return {name: list(value) if isinstance(value, tuple) else value
                 for name, value in ((one, getattr(self, one)) for one in _CONCEPT_FIELDS)}
@@ -203,6 +221,27 @@ class ConceptSpec:
         return "\n".join(lines)
 
 
+def _check_single_word_verb(verb_text: str) -> None:
+    """One short word without punctuation, judged composed (NFC) so a decomposed syllable counts as one character.
+
+    Blanks around the word are refused like those inside it: the spec keeps the text as it was sent.
+    """
+    verb = unicodedata.normalize("NFC", verb_text)
+    if len(verb) > CONCEPT_VERB_MAX_CHARS:
+        raise StructuredSpecError(
+            f"verb_text must be one short verb (at most {CONCEPT_VERB_MAX_CHARS} characters), not {len(verb)}")
+    if any(ch.isspace() for ch in verb):
+        raise StructuredSpecError(
+            "verb_text must be a single word with no spaces; put qualifiers in verb_qualifier_texts")
+    if any(_separates(ch) for ch in verb):
+        raise StructuredSpecError("verb_text must be one plain verb without punctuation or clause separators")
+
+
+def _separates(ch: str) -> bool:
+    """Whether *ch* is punctuation or any other mark that could join two words into one."""
+    return ch != _VERB_HYPHEN and (unicodedata.category(ch)[0] in _VERB_FORBIDDEN_CATEGORIES or ch == _ARAEA)
+
+
 def _name(number: int, noun_names: Mapping[int, str]) -> str:
     return noun_names.get(number) or f"[{number}]"
 
@@ -224,5 +263,5 @@ def spec_of(kind_tag: str, spec_json: str) -> "NounSpec | ConceptSpec":
     raise StructuredSpecError(f"kind_tag must be one of {list(SPEC_KINDS)}, not {kind_tag!r}")
 
 
-__all__ = ["KIND_CONCEPT", "KIND_NOUN", "NUMBER_PLURAL", "NUMBER_SINGULAR", "NUMBER_TAGS", "SPEC_KINDS",
-           "ConceptSpec", "NounSpec", "StructuredSpecError", "spec_of"]
+__all__ = ["CONCEPT_VERB_MAX_CHARS", "KIND_CONCEPT", "KIND_NOUN", "NUMBER_PLURAL", "NUMBER_SINGULAR",
+           "NUMBER_TAGS", "SPEC_KINDS", "ConceptSpec", "NounSpec", "StructuredSpecError", "spec_of"]

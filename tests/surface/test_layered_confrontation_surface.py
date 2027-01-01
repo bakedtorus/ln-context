@@ -223,7 +223,7 @@ def test_a_concept_draft_leaves_conclusions_out_of_similarity_and_keeps_ideas_ap
     reflection = stage.number_of(f"{TOPIC} 리뷰", REFLECTION, integration)
     idea = stage.number_of(f"{TOPIC} 착상", "idea")
 
-    report = _report(stage.draft(f"{TOPIC} 새 컨셉", CONCEPT, stage.other_generation()))
+    report = _report(stage.draft("정한다", CONCEPT, stage.other_generation(), body=f"{TOPIC} 새 컨셉의 본문"))
 
     similar = report.get("similar_nodes", [])
     assert all(row["stage_tag"] not in (INTEGRATION, REFLECTION) for row in similar)
@@ -260,7 +260,7 @@ def test_only_open_reflections_stand_in_a_concept_draft(stage: SurfaceStage) -> 
     assert doors.mark_citation_as_takeover({"node_no": new, "cited_no": old})["ok"]
     assert doors.close_node_as_legacy({"node_no": legacy, "reason_text": "시험"})["ok"]
 
-    report = _report(stage.draft(f"{TOPIC} 새 컨셉", CONCEPT, stage.other_generation()))
+    report = _report(stage.draft("정한다", CONCEPT, stage.other_generation(), body=f"{TOPIC} 새 컨셉의 본문"))
 
     assert f"{opened}o" in report["open_reflection_nos"]
     assert all(index.endswith("o") for index in report["open_reflection_nos"])
@@ -284,7 +284,7 @@ def test_a_concept_may_follow_up_a_reflection_it_was_shown(stage: SurfaceStage) 
     """실린 번호를 followed_up_reflection_nos로 넣은 확정이 통과한다."""
     reflection = _reflection(stage, "열린")
     generation = stage.other_generation()
-    opened = stage.draft(f"{TOPIC} 후속 컨셉", CONCEPT, generation)
+    opened = stage.draft("잇는다", CONCEPT, generation, body=f"{TOPIC} 후속 컨셉의 본문")
     assert reflection in index_nos(_report(opened)["open_reflection_nos"])
 
     committed = stage.write.commit_draft({

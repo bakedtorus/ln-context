@@ -2,6 +2,15 @@
 
 All notable changes to ln(context) are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.1.0
+
+- **Concepts are stricter to write** — `create_concept_draft` and `modify_and_commit_concept_draft` now require `source_text`, and `verb_text` must be a single word of at most 30 characters without spaces or punctuation; put conditions in `verb_qualifier_texts`. Calls that 1.0.0 accepted may be refused. Concepts already stored, and backups of them, read as before; a concept draft opened before the upgrade is checked when it is committed.
+- **Designer guidance in two parts** — using ln-context, and software design methodology, with worked examples. A concept that leads into a structure covers at most one source file, and reviewers check a concept against the decision it quotes.
+- **Manual tests are recorded** — the role guidance tells implementers and designers to record what a person found by trying the work.
+- **Antigravity: large answers are not lost** — an answer over 7 KB is handed to the `PreInvocation` hook only when that hook is wired and has been seen to run for the conversation; otherwise it is returned whole.
+- **Antigravity: hook problems are reported** — tool answers carry an `agy_hook_degraded` notice when the hooks are missing, have not run, cannot be read or cannot be confirmed, or when a large answer could not be handed over.
+- **Antigravity: topic files are found** — the supplied manual names the absolute path of the `references/` directory.
+
 ## 1.0.0
 
 The first public release.

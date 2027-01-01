@@ -1,6 +1,6 @@
 [project]
 name = "ln-context"
-version = "1.0.0"
+version = "1.1.0"
 description = "A local, durable record of decisions, design and evidence that coding agents read and write across sessions."
 readme = "README.md"
 requires-python = ">=3.11"

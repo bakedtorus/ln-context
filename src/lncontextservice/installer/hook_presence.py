@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, Iterable, List, Mapping, Optional, Protocol, Sequence, Tuple
 
 from lninstallbase.host_places import CODEX_HOOKS_NAME, default_claude_settings
+from lncontextservice.hooks.agy_response_spool import PRE_INVOCATION_UNREADABLE
 from lncontextservice.installer import claude_hook_wiring, codex_hook_wiring
 from lncontextservice.installer.hook_gate import GLOBAL_FLAG
 from lncontextservice.installer.wiring_intent import LAUNCHER_NAME
@@ -82,6 +83,14 @@ class HookPresence:
     def complete(self) -> bool:
         """Every event is wired and every file was read."""
         return not self.missing_events and not self.unread
+
+
+@dataclass(frozen=True)
+class AgyHookPresence(HookPresence):
+    """Antigravity's answer, with what its file says of ``PreInvocation``: one of the ``PRE_INVOCATION_*`` states of
+    :mod:`~lncontextservice.hooks.agy_response_spool`."""
+
+    pre_invocation_state: str
 
 
 def _placements(host: str) -> Sequence[_Placement]:
@@ -177,13 +186,15 @@ def claude_user_presence(home: Path) -> HookPresence:
     return presence_in(HOST_CLAUDE, (default_claude_settings(home),), global_form=True)
 
 
-def agy_presence(home: Path) -> HookPresence:
+def agy_presence(home: Path) -> AgyHookPresence:
+    """Our Antigravity hooks in the user's ``hooks.json`` under *home*."""
     from lncontextservice.installer import agy_wiring
 
     path = agy_wiring.config_dir(home) / agy_wiring.HOOK_FILE
     document, error = _document(path)
-    return HookPresence(AGY_NAMESPACE, agy_wiring.missing_hooks(dict(document or {})),
-                        (error,) if error else (), (path,))
+    held = dict(document or {})
+    state = PRE_INVOCATION_UNREADABLE if error else agy_wiring.pre_invocation_state(held)
+    return AgyHookPresence(AGY_NAMESPACE, agy_wiring.missing_hooks(held), (error,) if error else (), (path,), state)
 
 
 def codex_presence(codex_home: Path) -> HookPresence:
@@ -192,6 +203,7 @@ def codex_presence(codex_home: Path) -> HookPresence:
 
 
 __all__ = [
+    "AgyHookPresence",
     "HOST_CLAUDE",
     "HOST_CODEX",
     "HookPresence",

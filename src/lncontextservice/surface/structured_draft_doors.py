@@ -5,7 +5,8 @@
   a body and a stage; ``modify_and_commit_noun_draft`` and ``modify_and_commit_concept_draft`` take the same parts with
   a draft number and the commit's link arguments;
 * :func:`structured_spec_of` — the spec those parts make, ``(kind_tag, spec_json)``; a part the spec does not take is
-  ``FIX_ARGUMENT`` on that argument (``structured_argument_invalid``);
+  ``FIX_ARGUMENT`` on that argument (``structured_argument_invalid``), and so is a new concept's verb of more than one
+  word;
 * :func:`structured_registration_doors` — the commit calls a structured draft offers: ``commit_draft`` and the kind's
   own edited commit;
 * :class:`StructuredStoreProbe` — whether this store takes specs and which spec a draft opened with, read on the
@@ -50,16 +51,18 @@ _NOUN_FIELDS = (
 _CONCEPT_FIELDS = (
     Field("subject_noun_nos", INTEGERS, "one or more current nouns that do what the verb says", required=True,
           min_items=1),
-    Field("verb_text", STRING, "the one verb: what the subject does", required=True, non_blank=True),
+    Field("verb_text", STRING, "one single-word verb (at most 30 chars; no spaces or punctuation; put qualifiers in "
+          "verb_qualifier_texts)", required=True, non_blank=True),
     Field("reason_text", STRING, "why, in prose: it must be written", required=True, non_blank=True),
     Field("object_noun_nos", INTEGERS, "current nouns the verb acts on; none for an intransitive verb"),
     Field("subject_qualifier_texts", STRINGS, "conditions on the subjects"),
     Field("object_qualifier_texts", STRINGS, "conditions on the objects"),
     Field("verb_qualifier_texts", STRINGS, "conditions on the verb"),
     Field("reason_node_nos", INTEGERS, "current nodes the reason rests on"),
-    Field("assumption_texts", STRINGS, "premises, as sentences"),
+    Field("assumption_texts", STRINGS, "premises, as factual preconditions (never design directives)"),
     Field("assumption_node_nos", INTEGERS, "premises, as current nodes"),
-    Field("source_text", STRING, "where the decision was spoken, in its words", non_blank=True),
+    Field("source_text", STRING, "where the person spoke the decision, in its words", required=True,
+          non_blank=True),
 )
 _AUTHOR = Field("author_text", STRING, "actor recorded on this revision")
 _REPLACES = Field("replaces_no", INTEGER, "a current child of parent_no on this stage that this draft replaces; "
@@ -115,7 +118,8 @@ def structured_spec_of(surface: str, kind_tag: str, request: AcceptedRequest) ->
                 reason_node_nos=request.integers("reason_node_nos"),
                 assumption_texts=request.strings("assumption_texts") or (),
                 assumption_node_nos=request.integers("assumption_node_nos"),
-                source_text=request.text("source_text") if request.has("source_text") else None)
+                source_text=request.text("source_text"))
+            spec.validate_for_write()
     except StructuredSpecError as wrong:
         raise SurfaceRejection(surface, fix_argument("structured_argument_invalid", wrong.argument_name,
                                                      expected=str(wrong))) from wrong

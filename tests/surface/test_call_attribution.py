@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, Optional
 
 import pytest
+from concept_sentence import concept_verb_parts
 from surface_stage import SurfaceStage
 
 from lncontextservice.hooks import post_tool_dispatch, reminder_hook
@@ -181,7 +182,8 @@ def _commit(
     if session:
         _pre_tool_use(project, session, draft_use, agent)
     drafted = _surface(_call(server, "create_concept_draft", {
-        "subject_noun_nos": [subject], "verb_text": summary, "reason_text": f"{summary}의 본문",
+        "subject_noun_nos": [subject], **concept_verb_parts(summary),
+        "source_text": "시험 결정", "reason_text": f"{summary}의 본문",
         "parent_no": parent,
     }, draft_use))
     assert drafted["ok"], drafted

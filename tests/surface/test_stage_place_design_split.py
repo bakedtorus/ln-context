@@ -212,13 +212,17 @@ def test_the_manual_still_parses_into_three_items_with_their_placeholders() -> N
 
 
 _DESIGNER_CLAUSES = (
-    "A `{structure}` defines the parts, their boundaries, the invariants they keep and what is prohibited.",
-    ("A `{behaviour}` specifies how those parts connect and run: the state transitions; for every state or lock it introduces, "
-     "who enters it, who clears it and the actual command that clears it; how it acts where it crosses the existing commands; "
-     "and its failure and recovery paths."),
-    ("A `{behaviour}` that restates the items of its `{structure}` in compressed form, or describes one command alone and leaves "
-     "its crossings with the other commands empty, is not finished."),
-    "When it would exceed the body limit, divide it by command or by crossing instead of compressing it.",
+    ("A `{structure}` defines its parts, relations and boundaries, the invariants they keep and what is prohibited, not procedure; "
+     "it states what it holds and leaves out, and the check that its invariants hold."),
+    ("A `{behaviour}` specifies how those parts connect and run, leaving the implementer nothing to interpret: what it acts on, "
+     "the conditions and inputs it handles and does not, what each leads to, the names and texts a caller sees, the values, the "
+     "order, every refusal and what it returns, the state transitions, who enters and who clears every state or lock, with the "
+     "command that clears it, how it crosses the existing commands, its failure and recovery paths, what stays as it is, and the "
+     "check that each branch and refusal acts as written."),
+    ("One that restates its `{structure}` in compressed form, leaves those crossings empty or can be built in two ways that act "
+     "differently is not finished."),
+    ("A body over its limit may hold more than one item: divide it by command, crossing or item instead of compressing it or "
+     "dropping detail."),
 )
 
 
@@ -232,11 +236,13 @@ _REVIEWER_CLAUSES = (
 )
 
 
-def test_the_designer_item_carries_the_two_stage_clauses_in_one_bullet_after_the_scope_clause() -> None:
+def test_the_designer_item_splits_in_part_1_and_says_what_structure_and_behaviour_hold_in_part_2() -> None:
+    """나누는 조작은 Part 1에, 구조와 동작이 무엇을 담는가는 Part 2에 이 차례로 선다."""
     _, designer, implementer = _items()
-    joined = " ".join(_DESIGNER_CLAUSES)
-    assert f"- {joined} - Write a design in enough detail" in designer
-    assert designer.index("Every design node states") < designer.index(joined)
+    places = [designer.index(one) for one in (
+        "- **Part 1) ", _DESIGNER_CLAUSES[3], "- **Part 2) ", "- Every design node states", f"- {_DESIGNER_CLAUSES[0]}",
+        "`stdio_transport` ←", f"- {' '.join(_DESIGNER_CLAUSES[1:3])}", "- Bad: ")]
+    assert places == sorted(places)
     assert not [one for one in _DESIGNER_CLAUSES if one in implementer]
 
 

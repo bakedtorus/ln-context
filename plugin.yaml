@@ -6,7 +6,7 @@
 # it, reminds the agent at the end of its work to record what it decided. src/lnhermes/__init__.py says why this is a
 # plugin and not an MCP server.
 name: ln_context
-version: "1.0.0"
+version: "1.1.0"
 description: "ln(context) — deterministic window compaction, the skill contract, and the record tools"
 author: BakedTorus
 entry_point: lnhermes.register

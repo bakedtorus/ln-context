@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
+from concept_sentence import concept_verb_parts
 from host_stage import agent_stub
 from surface_stage import FakeEmbedder, index_nos, stage_settings
 
@@ -116,7 +117,8 @@ def _draft(doors: SurfaceDoors, session_id: str, summary: str, parent: int) -> D
     _declare(doors, session_id)
     # concept 의 초안은 그 전용 문으로 연다.
     answer = _answered(doors, "create_concept_draft", {
-        "subject_noun_nos": [subject], "verb_text": summary, "reason_text": f"{summary}의 본문",
+        "subject_noun_nos": [subject], **concept_verb_parts(summary),
+        "source_text": "시험 결정", "reason_text": f"{summary}의 본문",
         "parent_no": parent, "author_text": "시험",
     }, session_id)
     assert answer["ok"], answer
@@ -421,8 +423,8 @@ def test_a_restarted_plugin_still_holds_the_sessions_role(tmp_path: Path) -> Non
     REGISTRY.install(_build)
     again = SurfaceDoors()
     drafted = _answered(again, "create_concept_draft", {
-        "subject_noun_nos": [_subject(again, "A")], "verb_text": "다시 뜬 뒤의 결정",
-        "reason_text": "다시 뜬 뒤에 쓰는 결정", "parent_no": generation,
+        "subject_noun_nos": [_subject(again, "A")], **concept_verb_parts("다시 뜬 결정"),
+        "source_text": "시험 결정", "reason_text": "다시 뜬 뒤에 쓰는 결정", "parent_no": generation,
     }, "A")
     assert drafted["ok"], drafted
 

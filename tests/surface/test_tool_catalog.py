@@ -22,6 +22,7 @@ from surface_stage import SurfaceStage
 
 from lncontext.body.product_stages import PRODUCT_DEFINITION
 from lncontext.body.stage_definition import StageDefinition, StageRecord, definition_from_text
+from lncontextservice.surface.mcp_server import build_conversation_server
 from lncontextservice.surface.refusal_manual import case_paragraph
 from lncontextservice.surface.tool_catalog import (
     ToolSpec,
@@ -142,6 +143,21 @@ def test_the_default_chain_is_rendered_with_its_own_prose(
     assert '"idea" — proposals, sketches' in reserve and '"potential_problem" —' not in reserve
     # 역할 밖 쓰기의 거절 대처는 그 경우의 문단이 나르고, 역할을 바꾸라고 안내한다.
     assert "declare_roles" in case_paragraph("role_stage_outside")
+
+
+def test_the_concept_doors_say_how_wide_a_concept_under_design_is_where_tools_are_listed(stage: SurfaceStage) -> None:
+    """tools/list 만 읽는 호출자도 구조로 이어지는 컨셉의 너비를 안다."""
+    server = build_conversation_server(stage.assembly, "ctx-listing")
+    listed = server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+    assert listed is not None
+    described = {one["name"]: " ".join(one["description"].split()) for one in listed["result"]["tools"]}
+    width = ("A concept that leads into a structure covers at most one source file (excluding its tests, generated outputs and "
+             "module registration); divide multi-file decisions into child concepts first.")
+    agreed = "Only agreed decisions stand here — it is not the writer's own space,"
+    for name in ("create_concept_draft", "modify_and_commit_concept_draft"):
+        said = described[name]
+        assert said.count(width) == 1, name
+        assert said.index(agreed) < said.index(width) < said.index("NOT WHEN"), name
 
 
 def test_an_injected_domain_speaks_its_own_vocabulary(
@@ -743,15 +759,15 @@ _ARGUMENTS: Dict[str, Tuple[Tuple[str, ...], Tuple[str, ...]]] = {
          "replacement_reason_no", "author_text"),
     ),
     "create_concept_draft": (
-        ("parent_no", "subject_noun_nos", "verb_text", "reason_text"),
+        ("parent_no", "subject_noun_nos", "verb_text", "reason_text", "source_text"),
         ("object_noun_nos", "subject_qualifier_texts", "object_qualifier_texts", "verb_qualifier_texts",
-         "reason_node_nos", "assumption_texts", "assumption_node_nos", "source_text", "replaces_no",
+         "reason_node_nos", "assumption_texts", "assumption_node_nos", "replaces_no",
          "adopted_child_nos", "author_text"),
     ),
     "modify_and_commit_concept_draft": (
-        ("draft_no", "parent_no", "subject_noun_nos", "verb_text", "reason_text"),
+        ("draft_no", "parent_no", "subject_noun_nos", "verb_text", "reason_text", "source_text"),
         ("object_noun_nos", "subject_qualifier_texts", "object_qualifier_texts", "verb_qualifier_texts",
-         "reason_node_nos", "assumption_texts", "assumption_node_nos", "source_text", "cited_nos",
+         "reason_node_nos", "assumption_texts", "assumption_node_nos", "cited_nos",
          "sibling_complement_nos", "supersedes_own_recent_no", "replacement_reason_no", "author_text"),
     ),
     "set_node_priority": (("node_no", "priority_tag"), ()),

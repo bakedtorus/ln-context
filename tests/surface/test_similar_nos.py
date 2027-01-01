@@ -118,7 +118,7 @@ def test_a_concept_draft_lists_unconfirmed_lines_and_card_members_in_similar_nos
         planted.close()
     stage = _open(path, quote_total=600, card_total=4_000)
     try:
-        report = _report(stage.draft(f"{TOPIC} 새 결정", CONCEPT, home))
+        report = _report(stage.draft("정한다", CONCEPT, home, body=f"{TOPIC} 새 결정의 본문"))
     finally:
         stage.close()
     ranked = index_nos(report["similar_nos"])

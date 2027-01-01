@@ -89,9 +89,7 @@ TOOL_CREATE_DRAFT = "create_draft"
 TOOL_COMMIT_DRAFT = "commit_draft"
 TOOL_MODIFY_AND_COMMIT_DRAFT = "modify_and_commit_draft"
 TOOL_COMMIT_DRAFT_AS_VERDICT = "commit_draft_as_verdict"
-TOOL_MODIFY_AND_COMMIT_DRAFT_AS_VERDICT = (
-    "modify_and_commit_draft_as_verdict"
-)
+TOOL_MODIFY_AND_COMMIT_DRAFT_AS_VERDICT = "modify_and_commit_draft_as_verdict"
 TOOL_DISCARD_DRAFT = "discard_draft"
 TOOL_MOVE_SUBTREE_IF_NONE_RESOLVED = "move_subtree_if_none_resolved"
 TOOL_MOVE_LEAF_TO_OTHER_STAGE = "move_leaf_to_other_stage"
@@ -101,9 +99,7 @@ TOOL_SUPERSEDE_NODE_BY_NEWER_LEAF = "supersede_node_by_newer_leaf"
 # 과다하거나 섞인 node를 둘로 가르는 문.
 TOOL_SPLIT_NODE_BY_CHUNKS = "split_node_by_chunks"
 # 이미 누운 인용에 반성 결론 인수의 역할을 표시하는 문.
-TOOL_MARK_CITATION_AS_REFLECTION_FOLLOWUP = (
-    "mark_citation_as_reflection_followup"
-)
+TOOL_MARK_CITATION_AS_REFLECTION_FOLLOWUP = "mark_citation_as_reflection_followup"
 TOOL_RETRIEVE_NODES = "retrieve_nodes"
 TOOL_GET_NODES = "get_nodes"
 TOOL_GET_CHANGELOG_OF_NODE = "get_changelog_of_node"
@@ -911,6 +907,9 @@ NOTICE_OTHER_PROJECT_AGENT_TEXT = "other_project_agent_text"
 # (warning) — 둘 다 notices 맨 앞에 선다.
 NOTICE_RERANKER_UNAVAILABLE = "reranker_unavailable"
 NOTICE_LEXICAL_FALLBACK = "lexical_fallback"
+# Antigravity 의 훅이 빠졌거나 확인되지 않는다, 또는 큰 답을 인라인으로 나르지 못했다 — 그 호스트는
+# instructions 를 모델에 싣지 않으므로 도구 응답의 notices 맨 앞에 선다. 사용자에게 전할 실패다.
+NOTICE_AGY_HOOK_DEGRADED = "agy_hook_degraded"
 NOTICE_KIND_TOKENS: Tuple[str, ...] = (
     NOTICE_CITATIONS_TRUNCATED, NOTICE_QUERY_CAPPED, NOTICE_INDEX_FILL_HALTED, NOTICE_PARENT_CHAIN,
     NOTICE_CONTEXT_EPOCH_CLEARED, NOTICE_STAGE_DEFINITION_CHANGED, NOTICE_BODIES_SENT_IN_FULL, NOTICE_SESSION_UNBOUND,
@@ -918,41 +917,23 @@ NOTICE_KIND_TOKENS: Tuple[str, ...] = (
     NOTICE_SECTION_ROWS_DROPPED, NOTICE_LEGACY_BACKUP_DIR_PRESENT,
     NOTICE_CALLER_UNATTRIBUTED, NOTICE_ROLE_POLICY_CHANGED, NOTICE_OPEN_DRAFTS, NOTICE_UPSTREAM_REPORT_AVAILABLE,
     NOTICE_REFLECTION_AXIS_FIRST, NOTICE_UNMET_DECISION_DEFERRED, NOTICE_OTHER_PROJECT_AGENT_TEXT,
-    NOTICE_RERANKER_UNAVAILABLE, NOTICE_LEXICAL_FALLBACK,
+    NOTICE_RERANKER_UNAVAILABLE, NOTICE_LEXICAL_FALLBACK, NOTICE_AGY_HOOK_DEGRADED,
 )
 
 NOTICE_VALUE_KEYS: Mapping[str, Tuple[str, ...]] = {
-    NOTICE_CITATIONS_TRUNCATED: (
-        "citations_shown",
-        "citations_total",
-        "from_no",
-        "next_tool",
-    ),
+    NOTICE_CITATIONS_TRUNCATED: ("citations_shown", "citations_total", "from_no", "next_tool"),
     NOTICE_QUERY_CAPPED: ("query_limit", "query_received_chars"),
-    NOTICE_INDEX_FILL_HALTED: (
-        "fill_stop_reason_tag",
-        "boundary_no",
-        "detail",
-    ),
+    NOTICE_INDEX_FILL_HALTED: ("fill_stop_reason_tag", "boundary_no", "detail"),
     NOTICE_PARENT_CHAIN: ("parent_chain",),
     NOTICE_CONTEXT_EPOCH_CLEARED: ("bodies_dropped",),
     NOTICE_STAGE_DEFINITION_CHANGED: ("message_text", "renamed", "added", "retired", "others"),
     NOTICE_BODIES_SENT_IN_FULL: ("reason_tag", "message_text"),
     NOTICE_SESSION_UNBOUND: ("reason_tag", "message_text"),
-    NOTICE_EXPIRY_SWEEP_SKIPPED: (
-        "expiry_sweep_tag",
-        "attempts",
-        "wait_seconds",
-    ),
+    NOTICE_EXPIRY_SWEEP_SKIPPED: ("expiry_sweep_tag", "attempts", "wait_seconds"),
     NOTICE_DRAFTS_EXPIRED: ("expired_draft_nos",),
     NOTICE_INDEX_CATCHUP_FAILED: ("index_catchup_error",),
     NOTICE_STORE_OPENED_DURING_CALL: ("list_changed_notified_flag",),
-    NOTICE_SECTION_ROWS_DROPPED: (
-        "stage_tag",
-        "dropped_count",
-        "dropped_nos",
-        "remaining_chars",
-    ),
+    NOTICE_SECTION_ROWS_DROPPED: ("stage_tag", "dropped_count", "dropped_nos", "remaining_chars"),
     NOTICE_LEGACY_BACKUP_DIR_PRESENT: ("path",),
     NOTICE_CALLER_UNATTRIBUTED: ("reason_tag",),
     NOTICE_ROLE_POLICY_CHANGED: ("announced_role_policy", "role_policy"),
@@ -963,14 +944,11 @@ NOTICE_VALUE_KEYS: Mapping[str, Tuple[str, ...]] = {
     NOTICE_OTHER_PROJECT_AGENT_TEXT: ("message_count",),
     NOTICE_RERANKER_UNAVAILABLE: ("reason_tag", "notice_text", "severity_tag"),
     NOTICE_LEXICAL_FALLBACK: ("reason_tag", "notice_text", "severity_tag"),
+    NOTICE_AGY_HOOK_DEGRADED: ("reason_tag", "notice_text", "severity_tag"),
 }
 
 NOTICE_REQUIRED_KEYS: Mapping[str, Tuple[str, ...]] = {
-    NOTICE_CITATIONS_TRUNCATED: (
-        "citations_shown",
-        "citations_total",
-        "from_no",
-    ),
+    NOTICE_CITATIONS_TRUNCATED: ("citations_shown", "citations_total", "from_no"),
     NOTICE_QUERY_CAPPED: ("query_limit", "query_received_chars"),
     NOTICE_INDEX_FILL_HALTED: ("fill_stop_reason_tag", "boundary_no"),
     NOTICE_PARENT_CHAIN: ("parent_chain",),
@@ -982,11 +960,7 @@ NOTICE_REQUIRED_KEYS: Mapping[str, Tuple[str, ...]] = {
     NOTICE_DRAFTS_EXPIRED: ("expired_draft_nos",),
     NOTICE_INDEX_CATCHUP_FAILED: ("index_catchup_error",),
     NOTICE_STORE_OPENED_DURING_CALL: ("list_changed_notified_flag",),
-    NOTICE_SECTION_ROWS_DROPPED: (
-        "stage_tag",
-        "dropped_count",
-        "dropped_nos",
-    ),
+    NOTICE_SECTION_ROWS_DROPPED: ("stage_tag", "dropped_count", "dropped_nos"),
     NOTICE_LEGACY_BACKUP_DIR_PRESENT: ("path",),
     NOTICE_CALLER_UNATTRIBUTED: ("reason_tag",),
     NOTICE_ROLE_POLICY_CHANGED: ("announced_role_policy", "role_policy"),
@@ -997,6 +971,7 @@ NOTICE_REQUIRED_KEYS: Mapping[str, Tuple[str, ...]] = {
     NOTICE_OTHER_PROJECT_AGENT_TEXT: ("message_count",),
     NOTICE_RERANKER_UNAVAILABLE: ("reason_tag", "notice_text", "severity_tag"),
     NOTICE_LEXICAL_FALLBACK: ("reason_tag", "notice_text", "severity_tag"),
+    NOTICE_AGY_HOOK_DEGRADED: ("reason_tag", "notice_text", "severity_tag"),
 }
 
 # ----------------------------------------------------------- 기본 사슬의 층
@@ -1276,7 +1251,7 @@ STAGES
 
 {stage_prose}"""
 
-_COMMIT_NOTICES = """  notices                  objects with kind_tag and its values. bodies_sent_in_full carries reason_tag and message_text explaining that omission of bodies shown in earlier calls is currently paused, so previously shown bodies may appear again. Reading and recording remain available; determine the commit outcome from ok and result or rejection. caller_unattributed (reason_tag) means the server could not tell which caller sent this call. session_unbound (reason_tag, message_text) stands on every response while this session's calls cannot be tied to the session: tell the user what message_text says before continuing."""
+_COMMIT_NOTICES = """  notices                  objects with kind_tag and its values. bodies_sent_in_full carries reason_tag and message_text explaining that omission of bodies shown in earlier calls is currently paused, so previously shown bodies may appear again. Reading and recording remain available; determine the commit outcome from ok and result or rejection. caller_unattributed (reason_tag) means the server could not tell which caller sent this call. session_unbound (reason_tag, message_text) stands on every response while this session's calls cannot be tied to the session: tell the user what message_text says before continuing. agy_hook_degraded (reason_tag, notice_text, severity_tag) stands first when the Antigravity hooks are not working or a large answer could not be delivered inline: tell the user what notice_text says."""
 
 
 _TOOL_COMMIT_DRAFT = """Commit an open draft with the text exactly as it was submitted to
@@ -1922,21 +1897,24 @@ RETURNS
 _TOOL_CREATE_CONCEPT_DRAFT = """Open a draft of one decision as one sentence: nouns, one verb and a reason.
 
 USE WHEN the person has decided something; its subjects and objects are nouns (create_noun_draft).
+Only agreed decisions stand here — it is not the writer's own space, so never insert unagreed design details, library
+versions, internal APIs or escape hatches. A concept that leads into a structure covers at most one source file
+(excluding its tests, generated outputs and module registration); divide multi-file decisions into child concepts first.
 NOT WHEN you write any other stage (create_draft).
 
 ARGUMENTS
   parent_no (int, required)                  a generation, or the concept this one is a part of
   subject_noun_nos (int[], required)         one or more current nouns: one owns the act, several share a boundary
-  verb_text (str, required)                  the one verb: what the subject does
+  verb_text (str, required)                  one single-word verb (at most 30 characters; no spaces or punctuation)
   reason_text (str, required)                why, in prose: it must be written
   object_noun_nos (int[], optional)          current nouns the verb acts on; none for an intransitive verb
   subject_qualifier_texts (str[], optional)  conditions on the subjects
   object_qualifier_texts (str[], optional)   conditions on the objects
   verb_qualifier_texts (str[], optional)     conditions on the verb
   reason_node_nos (int[], optional)          current nodes the reason rests on, cited in the role reason
-  assumption_texts (str[], optional)         premises, as sentences
+  assumption_texts (str[], optional)         premises, as factual preconditions (never design directives)
   assumption_node_nos (int[], optional)      premises, as current nodes, cited in the role assumption
-  source_text (str, optional)                where the decision was spoken, in its words
+  source_text (str, required)                where the person spoke the decision, in its words
   replaces_no (int, optional)                a current concept under parent_no that this draft replaces in place
   adopted_child_nos (int[], optional)        concept children of parent_no it takes under it with their subtrees
   author_text (str, optional)                who is writing; logged only
@@ -1954,22 +1932,25 @@ RETURNS
 _TOOL_MODIFY_AND_COMMIT_CONCEPT_DRAFT = """Commit a concept draft with its sentence or its reason changed.
 
 USE WHEN the nodes create_concept_draft showed call for another wording; commit_draft commits it unchanged.
+Only agreed decisions stand here — it is not the writer's own space, so never insert unagreed design details, library
+versions, internal APIs or escape hatches. A concept that leads into a structure covers at most one source file
+(excluding its tests, generated outputs and module registration); divide multi-file decisions into child concepts first.
 NOT WHEN the draft is no concept draft (modify_and_commit_draft or modify_and_commit_noun_draft).
 
 ARGUMENTS
   draft_no (int, required)                   the number create_concept_draft returned
   parent_no (int, required)                  the node it derives from, as commit_calls gives it
   subject_noun_nos (int[], required)         one or more current nouns: one owns the act, several share a boundary
-  verb_text (str, required)                  the one verb: what the subject does
+  verb_text (str, required)                  one single-word verb (at most 30 characters; no spaces or punctuation)
   reason_text (str, required)                why, in prose: it must be written
   object_noun_nos (int[], optional)          current nouns the verb acts on; none for an intransitive verb
   subject_qualifier_texts (str[], optional)  conditions on the subjects
   object_qualifier_texts (str[], optional)   conditions on the objects
   verb_qualifier_texts (str[], optional)     conditions on the verb
   reason_node_nos (int[], optional)          current nodes the reason rests on, cited in the role reason
-  assumption_texts (str[], optional)         premises, as sentences
+  assumption_texts (str[], optional)         premises, as factual preconditions (never design directives)
   assumption_node_nos (int[], optional)      premises, as current nodes, cited in the role assumption
-  source_text (str, optional)                where the decision was spoken, in its words
+  source_text (str, required)                where the person spoke the decision, in its words
   cited_nos (int[], optional)                node numbers to cite
   sibling_complement_nos (int[], optional)   siblings that do not take up what this node takes up
   supersedes_own_recent_no (int, optional)   a node this session committed under an hour ago that this node replaces
@@ -2301,7 +2282,7 @@ RETURNS
   signposts              prose signposts over sibling bundles; each names numbers to open with get_nodes
   already_shown_nos      what this search met but did not spell out again, as a folded range string
   node_nos               every number this search met, whatever its resolution
-  notices                response conditions: objects with kind_tag and its values; bodies_sent_in_full carries reason_tag and message_text explaining that omission of bodies shown in earlier calls is currently paused, so previously shown bodies may appear again; reading and recording remain available. the initial not_bound state is quiet; when it persists past the first call, kind_tag session_unbound (reason_tag, message_text) stands on every response instead, until a hook binds the session: it is a failure to tell the user about as message_text says, not information; kind_tag context_epoch_cleared means a new model context started and bodies_dropped entries will be sent in full again; reranker_unavailable (ranked without the reranker) and lexical_fallback (answered by word matching because the embedder is down or the index is still filling) carry reason_tag, notice_text and severity_tag warning and stand first: their order is less accurate, so tell the user
+  notices                response conditions: objects with kind_tag and its values; bodies_sent_in_full carries reason_tag and message_text explaining that omission of bodies shown in earlier calls is currently paused, so previously shown bodies may appear again; reading and recording remain available. the initial not_bound state is quiet; when it persists past the first call, kind_tag session_unbound (reason_tag, message_text) stands on every response instead, until a hook binds the session: it is a failure to tell the user about as message_text says, not information; kind_tag context_epoch_cleared means a new model context started and bodies_dropped entries will be sent in full again; reranker_unavailable (ranked without the reranker) and lexical_fallback (answered by word matching because the embedder is down or the index is still filling) carry reason_tag, notice_text and severity_tag warning and stand first: their order is less accurate, so tell the user; agy_hook_degraded (reason_tag, notice_text, severity_tag) stands first when the Antigravity hooks are not working or a large answer could not be delivered inline: tell the user what notice_text says
   scope                  which axes narrowed the search: stage_names, role_names (the roles whose confronting stages these are), under_no and period (after_time, before_time); only the axes actually used stand here, and the whole field is absent when nothing narrowed it
   population             how many current searchable nodes the scope left to look at
   above_threshold_count  how many of the returned nodes came from the embedder candidates (the rest came from word matching)
@@ -2761,7 +2742,7 @@ RETURNS
   origin_no                           where the walk started, when subtree_root_no was given
   role_names                          the caller's roles that filtered the rows; null without one
   extras                              the leaves that did not become rows, counted by cause and carrying only the causes that are not zero: outside_origin, beyond_depth_max, dropped_at_node_max, on_other_chains
-  notices                             response conditions: objects with kind_tag and its values; bodies_sent_in_full carries reason_tag and message_text explaining that omission of bodies shown in earlier calls is currently paused, so previously shown bodies may appear again; reading and recording remain available. the initial not_bound state is quiet; when it persists past the first call, kind_tag session_unbound (reason_tag, message_text) stands on every response instead, until a hook binds the session: it is a failure to tell the user about as message_text says, not information; kind_tag context_epoch_cleared means a new model context started and bodies_dropped entries will be sent in full again
+  notices                             response conditions: objects with kind_tag and its values; bodies_sent_in_full carries reason_tag and message_text explaining that omission of bodies shown in earlier calls is currently paused, so previously shown bodies may appear again; reading and recording remain available. the initial not_bound state is quiet; when it persists past the first call, kind_tag session_unbound (reason_tag, message_text) stands on every response instead, until a hook binds the session: it is a failure to tell the user about as message_text says, not information; kind_tag context_epoch_cleared means a new model context started and bodies_dropped entries will be sent in full again; agy_hook_degraded (reason_tag, notice_text, severity_tag) stands first when the Antigravity hooks are not working or a large answer could not be delivered inline: tell the user what notice_text says
   unknown_count                       how many rows have an undetermined state
   shared_ancestor_summary_texts        optional common prefix for every entry's ancestor_summary_texts; prepend it to each row's suffix to recover the full context; absent means []
   entries                             one row per open leaf: node_no, summary_text, stage_tag, state_tag, ancestor_summary_texts (suffix when a shared prefix is present), migrated_flag, unknown_flag and next_stage_tags (the work stages that can be written under it)"""
@@ -3095,11 +3076,11 @@ each stage's sibling set from swelling to the whole stage.
   detail or more concretely. A
   concept moves with its whole subtree through move_concept_subtree.
 - "{structure}" — what is made of what: parts, invariants, prohibitions.
-  Reasons allowed, each stating the assumption it rests on. States its
-  structural scope (what it holds and leaves out) and the condition that
-  finishes it (the check that its invariants hold). Describes the
-  parts within its concept, small enough that each "{behaviour}" under it takes
-  one operation. It defines parts, boundaries, invariants and prohibitions, not procedure.
+  Reasons allowed, each stating the assumption it rests on. States its structural scope (what it holds and leaves out)
+  and the condition that finishes it (the check that its invariants hold). Describes the parts within its
+  single-source-file parent only (excluding tests, generated outputs and module registration), small enough that each
+  "{behaviour}" under it takes one operation; divide wider work into child nodes first. It defines parts, boundaries,
+  invariants and prohibitions, not procedure.
 - "{behaviour}" — how it runs: order, conditions, refusals, boundaries. Same
   rule about reasons. States its behavioural scope (the conditions and
   inputs it handles, what it does not do) and the condition that finishes
@@ -3144,22 +3125,17 @@ _STAGE_GUIDE_DESIGN_BODY = (" It is written in enough detail that whoever does t
 
 _ENGLISH_TEMPLATES: Mapping[str, str] = {
     "notice.session_unbound": (
-        "ln-context still cannot tie this session's calls to the "
-        "session after its first call, so omission of bodies shown in earlier calls is off and every body is sent in "
-        "full on every call. The usual cause is that the ln-context "
-        "hooks are not wired where this agent runs, such as a git worktree whose project settings do not carry them. "
-        "Tell the user this now, before continuing: ln-context's "
-        "session hooks are not working here, and repeated bodies will keep arriving until they are. "
-        "The fix is to run `{installer_command}` in the project "
-        "directory and then start a new session. Reading and recording "
-        "remain available."
+        "ln-context still cannot tie this session's calls to the session after its first call, so omission of bodies "
+        "shown in earlier calls is off and every body is sent in full on every call. The usual cause is that the "
+        "ln-context hooks are not wired where this agent runs, such as a git worktree whose project settings do not "
+        "carry them. Tell the user this now, before continuing: ln-context's session hooks are not working here, and "
+        "repeated bodies will keep arriving until they are. The fix is to run `{installer_command}` in the project "
+        "directory and then start a new session. Reading and recording remain available."
     ),
     "notice.stage_definition_changed": (
-        "The stages of this store changed since your last answer: "
-        "renamed pairs each earlier name with the name now, added and retired name the stages that came and went, and others "
-        "names what else changed (roles among them). "
-        "Use the names now; a tool description you read earlier "
-        "may still show the earlier ones."
+        "The stages of this store changed since your last answer: renamed pairs each earlier name with the name now, "
+        "added and retired name the stages that came and went, and others names what else changed (roles among them). "
+        "Use the names now; a tool description you read earlier may still show the earlier ones."
     ),
     "notice.reranker_unavailable": (
         "WARNING: these results were ranked without the reranker ({reason_tag}), "
@@ -3177,11 +3153,48 @@ _ENGLISH_TEMPLATES: Mapping[str, str] = {
         "WARNING: the search index is still being filled, so nodes "
         "it has not covered yet were found by word matching (BM25) only."
     ),
+    "notice.agy_hook_degraded.pre_invocation_not_wired": (
+        "WARNING: {hooks_file} wires no ln-context PreInvocation hook that works for this conversation (missing: "
+        "{events}). Answers over 7 KB are left in a file instead of reaching you whole, and the manual and work map "
+        "are not supplied again after compaction. Tell the user this now, before continuing. The fix is to run "
+        "`{installer_command}` in any directory, correct what it reports as customised, and start a new conversation."
+    ),
+    "notice.agy_hook_degraded.pre_invocation_not_observed": (
+        "WARNING: {hooks_file} names the ln-context PreInvocation hook, but it has not been seen to run for this "
+        "conversation. Answers over 7 KB are left in a file, and the manual and work map are not supplied again after "
+        "compaction. Tell the user this now, before continuing. The fix is to check that its command runs on this "
+        "machine (`{installer_command}` restores a missing launcher) and start a new conversation."
+    ),
+    "notice.agy_hook_degraded.hooks_unreadable": (
+        "WARNING: {hooks_file} could not be read ({detail}), and no ln-context PreInvocation hook has run for this "
+        "conversation. Answers over 7 KB are left in a file instead of reaching you whole, and the session supply and "
+        "record reminders may be off. Tell the user this now, before continuing. The fix is to repair that file, run "
+        "`{installer_command}` in any directory, and start a new conversation."
+    ),
+    "notice.agy_hook_degraded.hooks_partially_missing": (
+        "WARNING: {hooks_file} does not wire these ln-context hooks: {events}. What they do is off: SessionStart "
+        "supplies the manual and work map; PreToolUse, PostToolUse and Stop observe files and remind of records. Tell "
+        "the user this now, before continuing. The fix is to run `{installer_command}` in any directory, correct what "
+        "it reports as customised, and start a new conversation."
+    ),
+    "notice.agy_hook_degraded.unrecognized_hook_wrapper": (
+        "WARNING: the ln-context PreInvocation hook runs, but the wiring check cannot confirm its command in "
+        "{hooks_file} (not confirmed: {events}). Long answers still arrive, while hooks of the other events may be "
+        "missing unnoticed. Tell the user this once; their own wrapper has to run every event named here."
+    ),
+    "notice.agy_hook_degraded.spool_write_failed": (
+        "WARNING: the {tool_name} answer could not be written for inline delivery ({detail}), so it came whole and may "
+        "be left in a file. If you have not seen it, read that file or ask for less in one call. Tell the user, and "
+        "have them check that {spool_directory} can be written and its disk has room."
+    ),
+    "notice.agy_hook_degraded.slim_envelope_oversized": (
+        "WARNING: the {tool_name} answer is too large for inline delivery even in its short form, so it came whole and "
+        "may be left in a file. If you have not seen it, read that file or ask for less in one call. Tell the user."
+    ),
     "notice.bodies_sent_in_full": (
-        "Omission of bodies shown in earlier calls is currently paused because "
-        "the delivery history for this session cannot be verified. Previously "
-        "shown bodies may therefore appear again. Reading and recording "
-        "remain available."
+        "Omission of bodies shown in earlier calls is currently paused because the delivery history for this session "
+        "cannot be verified. Previously shown bodies may therefore appear again. Reading and recording remain "
+        "available."
     ),
     # ---------------------------------------------------------- 거절의 조립
     # 거절 하나가 한 줄로 굳는 자리. 세 벌(쓰기·읽기·표면)이 같은 뼈대를 쓴다 —
@@ -4820,9 +4833,7 @@ _ENGLISH_TEMPLATES: Mapping[str, str] = {
     ),
 }
 
-TEMPLATE_TABLES: Mapping[str, Mapping[str, str]] = {
-    ENGLISH: _ENGLISH_TEMPLATES
-}
+TEMPLATE_TABLES: Mapping[str, Mapping[str, str]] = {ENGLISH: _ENGLISH_TEMPLATES}
 
 
 def placeholders(template: str) -> FrozenSet[str]:

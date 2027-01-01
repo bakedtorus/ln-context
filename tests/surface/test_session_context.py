@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
+from concept_sentence import concept_verb_parts
 from surface_stage import SurfaceStage, index_nos, notices_of, stage_settings
 
 from lncontextservice.access.request_wire import CLIENT_CONTEXT_KEY
@@ -83,7 +84,8 @@ def _draft(server: McpServer, stage: SurfaceStage, summary: str) -> Dict[str, An
     assert _surface(_call(server, "declare_roles", {"role_names": ["designer"]}))["ok"]
     # concept 의 초안은 그 전용 문으로 연다.
     return _surface(_call(server, "create_concept_draft", {
-        "subject_noun_nos": [stage.subject_noun()], "verb_text": summary, "reason_text": f"{summary}의 본문",
+        "subject_noun_nos": [stage.subject_noun()], **concept_verb_parts(summary),
+        "source_text": "시험 결정", "reason_text": f"{summary}의 본문",
         "parent_no": stage.other_generation(), "author_text": "시험",
     }))
 
@@ -300,7 +302,8 @@ def test_an_unbound_context_suspends_elision_and_a_compact_before_binding_still_
     a = build_conversation_server(stage.assembly, "ctx-a")
     assert _surface(_call(a, "declare_roles", {"role_names": ["designer"]}))["ok"]
     first = _surface(_call(a, "create_concept_draft", {
-        "subject_noun_nos": [stage.subject_noun()], "verb_text": "결속 전 물음", "reason_text": "본문",
+        "subject_noun_nos": [stage.subject_noun()], **concept_verb_parts("결속 전 물음"),
+        "source_text": "시험 결정", "reason_text": "본문",
         "parent_no": stage.other_generation(), "author_text": "시험",
     }))
     assert not notices_of(first, NOTICE_BODIES_SENT_IN_FULL)
@@ -320,7 +323,7 @@ def test_an_unbound_context_suspends_elision_and_a_compact_before_binding_still_
     assert saved["ok"] is True
     assert notices_of(saved, NOTICE_SESSION_UNBOUND)  # 결속될 때까지 응답마다
     # concept 의 본문은 그 명세가 렌더한 글이다.
-    assert saved["result"]["entries"][0]["item"]["body_text"].endswith("Reason: 본문")
+    assert saved["result"]["entries"][0]["item"]["body_text"].endswith("Reason: 본문\nSource: 시험 결정")
     assert sibling not in _already(_draft(a, stage, "결속 전 둘째 물음"))  # 보류 — 전문이다
 
     _compact(project, "S-A")  # 결속보다 먼저 온 신호

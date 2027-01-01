@@ -30,9 +30,10 @@ from typing import TYPE_CHECKING, Any, Mapping, Optional
 
 from lncontext.interface_text import text
 from lncontextservice.caller_names import AGY_NAMESPACE, CLAUDE_NAMESPACE, CODEX_NAMESPACE
+from lncontextservice.hooks.agy_response_spool import PRE_INVOCATION_UNREADABLE
 
 if TYPE_CHECKING:
-    from lncontextservice.installer.hook_presence import HookPresence
+    from lncontextservice.installer.hook_presence import AgyHookPresence, HookPresence
 
 logger = logging.getLogger(__name__)
 
@@ -131,19 +132,26 @@ class HookWiringCheck:
         logger.info("hook wiring check — %s hooks are wired for %s", host_name, self.place)
         return ""
 
-    def agy_pre_invocation_wired(self) -> bool:
-        """Whether Antigravity's ``PreInvocation`` hook is wired and readable under ``self.home``."""
+    def agy_pre_invocation_state(self) -> str:
+        """What ``hooks.json`` under ``self.home`` says of ``PreInvocation`` now — a check that cannot run
+        is a file that cannot be read."""
         try:
-            presence = self._presence(AGY_NAMESPACE)
-        except Exception:  # noqa: BLE001 — fail-open: treat unreadable check as unwired
-            return False
-        return not presence.unread and "PreInvocation" not in presence.missing_events
+            return self.agy_presence().pre_invocation_state
+        except Exception as failed:  # noqa: BLE001 — the answer is delivered either way
+            logger.warning("hook wiring check — Antigravity's PreInvocation could not be checked: %s", failed)
+            return PRE_INVOCATION_UNREADABLE
+
+    def agy_presence(self) -> "AgyHookPresence":
+        """Antigravity's hooks under ``self.home`` as they stand now; a check that cannot run raises."""
+        from lncontextservice.installer import hook_presence
+
+        return hook_presence.agy_presence(self.home)
 
     def _presence(self, host: str) -> "HookPresence":
         from lncontextservice.installer import hook_presence
 
         if host == AGY_NAMESPACE:
-            return hook_presence.agy_presence(self.home)
+            return self.agy_presence()
         if host == HOST_CLAUDE:
             return hook_presence.claude_user_presence(self.home)
         if self.codex_home is None:

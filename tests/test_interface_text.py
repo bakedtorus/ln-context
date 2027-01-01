@@ -130,11 +130,11 @@ _PROSE_PREFIXES = ("tool.", "hook.", "fold.")
 
 # 결정으로 응답에 되돌아온 문장 자리 — 생략 상태 설명 한 문장과, 조건을 도구 설명이
 # 아니라 어긴 순간의 거절이 가르치는 supersede 문의 설명, 거절이 난 경우의 대처법 문단과
-# 도구 설명이 코드마다 싣는 응대 한 줄, 풀리지 않는 결속 실패를 사용자에게 전하라는 문장,
-# retrieve가 리랭커·임베더 없이 답했다는 고지 문단.
+# 도구 설명이 코드마다 싣는 응대 한 줄, 풀리지 않는 결속 실패를 사용자에게 전하라는 문장
+#, retrieve가 리랭커·임베더 없이 답했다는 고지 문단, Antigravity 의 훅 이상을 사용자에게 전하라는 문단.
 _ANSWER_PROSE_PREFIXES = ("notice.bodies_sent_in_full", "notice.stage_definition_changed", "notice.guidance_consultation_due",
                          "notice.session_unbound", "notice.reranker_unavailable",
-                         "notice.lexical_fallback", "refusal.supersede.",
+                         "notice.lexical_fallback", "notice.agy_hook_degraded.", "refusal.supersede.",
                           "refusal_case.", "refusal_code.")
 
 
