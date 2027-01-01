@@ -15,8 +15,7 @@ The matching host's global hooks are checked.
 not break the handshake: it puts a «could not be checked» paragraph with the error and logs the error.
 
 Module boundary: the judgement is :mod:`~lncontextservice.installer.hook_presence` (which reads «ours» from the
-wiring tables). The server holds this object through one seam (``McpServer(hook_check=…)``, and the bridge's
-``StdioBridge(hook_check=…)``) and :func:`~lncontextservice.surface.mcp_server.main` builds it with the working
+wiring tables). The server holds this object through one seam (``McpServer(hook_check=…)``) and :func:`~lncontextservice.surface.mcp_server.main` builds it with the working
 directory, the home and the Codex configuration directory as arguments. Taking the seam out leaves the handshake as it
 was.
 """

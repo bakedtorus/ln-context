@@ -349,6 +349,33 @@ def test_the_conversations_a_connection_remembers_are_bounded(home: Path) -> Non
     assert len(notices._standing) == agy_hook_notices.REMEMBERED_SESSIONS_MAX
 
 
+def test_a_conversation_without_a_folder_is_observed_and_receives_its_spooled_answer(
+    home: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The hook finds no store, while the server it talks to stands on one."""
+    _wire(home, _wired())
+
+    def invoke() -> dict[str, Any]:
+        capsys.readouterr()
+        raw = json.dumps({"hookEventName": "PreInvocation", "conversationId": CONVERSATION, "workspacePaths": [],
+                          "invocationNum": 1, "initialNumSteps": 1})
+        assert run_hook("antigravity", antigravity.handle, raw=raw, namespace=AGY_NAMESPACE,
+                        parse_payload=antigravity.parse, without_store=antigravity.without_store,
+                        use_process_cwd=False, resolve_site=lambda _payload, _journal: None) == 0
+        answer = json.loads(capsys.readouterr().out)
+        assert isinstance(answer, dict)
+        return answer
+
+    assert invoke() == {}
+    call = _server(home)
+    assert "notices" not in call()
+    large = call(BIG)
+    assert large["delivered_via"] == agy_response_spool.DELIVERED_VIA_TAG and "notices" not in large
+    [step] = invoke()["injectSteps"]
+    assert BIG in step["systemMessage"]["systemMessage"]
+    assert invoke() == {}, "handed over once"
+
+
 # ------------------------------------------------------------------ everyone else
 
 
